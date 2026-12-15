@@ -10,3 +10,4 @@
 - Corrigidas as permissões de travessia de /site e leitura do HTML. O build verifica os dois arquivos com o UID 65534.
 - Perfil seccomp dedicado à captura com sandbox e diagnóstico de namespaces, AppArmor e encerramento por falta de memória.
 - Ajustada a regra seccomp de chroot para a inicialização do sandbox com cap_drop ALL.
+- Primeira medição de captura no servidor e ensaio interativo opcional via scripts/ipad.sh com gateway de acesso temporário, página isolada e cliente ES5.

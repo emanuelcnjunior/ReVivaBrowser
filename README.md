@@ -4,7 +4,21 @@ Navegação moderna para dispositivos de outras gerações.
 
 **V1.0 em preparação** para iPad Air 1 com Safari no iOS 12.5.8, sem jailbreak. [Estudo e decisão técnica](docs/viabilidade.md) · [Protocolo de ensaio](docs/poc.md)
 
-O repositório contém o alvo de teste da fase 2. Ainda não há navegador remoto, autenticação nem serviço na porta 8787. Use um diretório exclusivo, previsto em /opt/reviva-browser. Não conecte o projeto às redes ou volumes do Komga iPad.
+A fase 2 permite controlar uma página sintética no Chromium pelo Safari. A navegação livre ainda está desativada. Use um diretório exclusivo, previsto em /opt/reviva-browser. Não conecte o projeto às redes ou volumes do Komga iPad.
+
+## Primeiro teste no iPad
+
+No servidor, execute `./scripts/ipad.sh`. Abra http://192.168.0.10:8787 no Safari da mesma LAN e digite o código exibido no terminal. Cada inicialização gera um código novo. Somente o hash vai para o gateway. Uma pessoa por vez, pois todos com o código controlam a mesma página. Use apenas em rede isolada e confiável, sem conteúdo pessoal. HTTP transmite o código e os quadros sem criptografia. Não encaminhe a porta para a internet.
+
+1. Toque em **Toques 0**. Confira se cada toque incrementa uma vez.
+2. Arraste a grade para cima, para baixo e para os lados. Gire o iPad e repita.
+3. Digite “ação” na barra inferior e toque em **Enviar texto**. O campo remoto deve exibir o texto. A barra substitui todo o valor desse campo.
+4. Use **Atualizar** para buscar outro quadro ou **Reiniciar** para abrir uma página limpa. Após 15 minutos ociosos o Chromium fecha. A próxima ação abre uma nova página.
+5. Para diagnóstico use `./scripts/ipad.sh logs`. Para encerrar o teste e retirar a publicação da porta, execute `./scripts/ipad.sh parar` antes de voltar ao benchmark.
+
+O cliente ES5 usa HTTP sob demanda, Canvas e JPEG 1024 × 768, qualidade 60. O indicador mede do envio da requisição até desenhar no Canvas, incluindo rede e decodificação. O primeiro quadro inclui a abertura do Chromium. A tela física pode atualizar depois. Durante o arraste, o cliente agrupa os movimentos pendentes. Não há vídeo contínuo ou teclado remoto genérico nesta fase.
+
+## Ensaio sem iPad
 
 No Linux de destino, execute o inventário somente de leitura. Para testar a lógica da página use Node.js 22 ou posterior. Para subir apenas o alvo isolado use Docker Compose v2.
 

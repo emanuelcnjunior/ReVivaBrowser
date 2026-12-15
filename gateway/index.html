@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ReViva Browser</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10141b;color:#f4f7fa;font:16px -apple-system,sans-serif}
+header,form{display:flex;align-items:center;padding:6px;background:#19212d}
+strong{font-size:21px;margin:0 14px 0 5px}b{color:#22d3b6;font-size:14px}
+button,input{border:0;border-radius:10px;padding:0 14px;height:44px;margin:2px 4px;font:inherit;color:inherit}
+input{background:#10141b;flex:1;min-width:50px}button{background:#314360}button[type=submit]{background:#2365cf}
+#status{margin:0 10px 0 auto;color:#bdcce3;font-size:14px}
+#login{max-width:510px;margin:15vh auto;padding:26px;display:block;border-radius:18px}
+#login input{width:100%;margin:10px 0}p{color:#bdcce3;line-height:1.5}
+[hidden]{display:none!important}
+canvas{display:block;margin:auto;max-width:100%;touch-action:none;-webkit-touch-callout:none}
+</style></head><body>
+<header><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#438bff"/><path d="M9 10l11 20 11-20" fill="none" stroke="#fff" stroke-width="5"/><circle cx="30" cy="11" r="6" fill="#22d3b6"/></svg>
+<strong>ReViva</strong><b>Cloud</b><span id="status">Aguardando código</span>
+<button id="refresh" hidden>Atualizar</button><button id="reset" hidden>Reiniciar</button></header>
+<form id="login"><h2>Teste no iPad</h2><p>Use o código exibido no terminal. Esta sessão abre apenas a página de teste.</p>
+<label for="code">Código temporário</label><input type="password" id="code" required maxlength="12" autocapitalize="off" autocomplete="off">
+<button type="submit">Conectar</button></form>
+<div id="panel" hidden>
+<canvas width="1024" height="768" id="screen"></canvas>
+<form id="keyboard"><input id="text" maxlength="80" placeholder="Digite um texto de teste" aria-label="Texto de teste"><button type="submit">Enviar texto</button></form>
+</div>
+<script src="/app.js"></script></body></html>

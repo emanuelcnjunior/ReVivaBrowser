@@ -33,3 +33,14 @@ Começar em 1024 e comparar 768. Avançar se houver folga. Para cada perfil regi
 - Confirmar ausência de imagens repetidas em repouso, crescimento contínuo de memória, travamento ou recarga involuntária. Testar retomada sem duplicação. Registrar falhas e resultados em resultados/ sem dados pessoais.
 
 Se 768 falhar, separar captura, envio, decodificação e pintura antes de trocar o transporte. Se leitura for boa e rolagem insuficiente, priorizar Lite e comparar fatias do WRP. Só promover Cloud a padrão após ensaio físico.
+
+## Primeira execução no servidor • e84059f
+
+Em 15/12/2026, o operador informou saída 0 da captura e OOM=false nos dois serviços. O alvo respondeu HTTP 200 e saiu com 137 durante a parada solicitada pelo Compose. O executor com sandbox concluiu as verificações de toque simulado, entrada de texto e rolagem programática.
+
+| Perfil | Amostras | p50 | p95 | JPEG médio |
+|---|---:|---:|---:|---:|
+| 1024 × 768, qualidade 60 | 30 | 101 ms | 146 ms | 19.804 bytes |
+| 768 × 576, qualidade 45 | 30 | 143 ms | 282 ms | 12.087 bytes |
+
+A segunda série redimensionou a mesma viewport de 1024 px. Os arquivos ficaram 39% menores. Ordem fixa, escala e qualidade variaram entre séries e a carga do host não foi registrada. Não se pode atribuir a diferença de tempo a uma causa específica. Escolhemos 1024 para o primeiro teste interativo. A mediana já ultrapassa o orçamento de 66,7 ms por quadro para 15 FPS sequenciais. Testar captura contínua via CDP separadamente. Não houve medição de FPS ou latência no iPad nessa rodada.

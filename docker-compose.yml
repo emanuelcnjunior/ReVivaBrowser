@@ -1,6 +1,7 @@
 name: reviva-browser
 services:
   alvo:
+    init: true
     cpus: 0.25
     mem_limit: 96m
     pids_limit: 32
