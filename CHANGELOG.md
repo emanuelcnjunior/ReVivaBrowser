@@ -11,3 +11,4 @@
 - Perfil seccomp dedicado à captura com sandbox e diagnóstico de namespaces, AppArmor e encerramento por falta de memória.
 - Ajustada a regra seccomp de chroot para a inicialização do sandbox com cap_drop ALL.
 - Primeira medição de captura no servidor e ensaio interativo opcional via scripts/ipad.sh com gateway de acesso temporário, página isolada e cliente ES5.
+- Prévia local durante arraste, fila limitada de toques rápidos, captura direta pelo CDP e tempos separados de quadro e JPEG.

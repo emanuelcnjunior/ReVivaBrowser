@@ -1,11 +1,11 @@
 const http = require('node:http');
 const { chromium } = require('playwright');
 
-let browser, page, busy = false, idle;
+let browser, page, cdp, busy = false, idle;
 async function close() {
   clearTimeout(idle);
   const old = browser;
-  browser = page = null;
+  browser = page = cdp = null;
   if (old) await old.close().catch(() => {});
 }
 async function open() {
@@ -17,6 +17,7 @@ async function open() {
   const url = 'http://alvo:8000/';
   await page.route('**/*', route => route.request().url() === url &&
     route.request().method() === 'GET' ? route.continue() : route.abort());
+  cdp = await page.context().newCDPSession(page);
   const response = await page.goto(url);
   if (response.status() !== 200) throw Error('alvo indisponível');
 }
@@ -27,14 +28,27 @@ async function render(event) {
   if (!page) await open();
   if (type === 'tap' && inteiro(x,0,1023) && inteiro(y,0,767)) {
     await page.touchscreen.tap(x,y);
-  } else if (type === 'scroll' && inteiro(x,-2048,2048) && inteiro(y,-2048,2048)) {
-    await page.evaluate(([dx,dy]) => window.scrollBy(dx,dy), [x,y]);
+  } else if (type === 'scroll' && inteiro(x,0,100000) && inteiro(y,0,100000)) {
+    await page.evaluate(([dx,dy]) => window.scrollTo(dx,dy), [x,y]);
   } else if (type === 'text' && typeof text === 'string' && text.length <= 80) {
     await page.fill('#texto',text);
   } else if (type !== 'frame' && type !== 'reset') {
     return null;
   }
-  return page.screenshot({ type:'jpeg', quality:60, timeout:10000 });
+  const bounds = await page.evaluate(() => {
+    const root = document.scrollingElement;
+    return [scrollX, scrollY, root.scrollWidth - innerWidth, root.scrollHeight - innerHeight,
+      Math.ceil(document.querySelector('header').getBoundingClientRect().bottom)];
+  });
+  const start = performance.now();
+  let timer;
+  try {
+    const { data } = await Promise.race([
+      cdp.send('Page.captureScreenshot', {format:'jpeg', quality:60, captureBeyondViewport:false}),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(Error('timeout')),10000); })
+    ]);
+    return { jpeg:Buffer.from(data,'base64'), bounds, ms:Math.round(performance.now()-start) };
+  } finally { clearTimeout(timer); }
 }
 
 http.createServer(async (req,res) => {
@@ -49,9 +63,11 @@ http.createServer(async (req,res) => {
       if ((size += chunk.length) > 1024) return res.writeHead(413).end();
       chunks.push(chunk);
     }
-    const jpeg = await render(JSON.parse(Buffer.concat(chunks)));
-    if (!jpeg) return res.writeHead(400).end();
-    res.writeHead(200, {'Content-Type':'image/jpeg'}).end(jpeg);
+    const frame = await render(JSON.parse(Buffer.concat(chunks)));
+    if (!frame) return res.writeHead(400).end();
+    res.writeHead(200, {
+      'Content-Type':'image/jpeg', 'X-Scroll':frame.bounds.join(','), 'X-Capture-Ms':frame.ms
+    }).end(frame.jpeg);
   } catch (error) {
     console.error('Falha na captura',error.name);
     await close();

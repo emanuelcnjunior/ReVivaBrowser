@@ -44,3 +44,9 @@ Em 15/12/2026, o operador informou saída 0 da captura e OOM=false nos dois serv
 | 768 × 576, qualidade 45 | 30 | 143 ms | 282 ms | 12.087 bytes |
 
 A segunda série redimensionou a mesma viewport de 1024 px. Os arquivos ficaram 39% menores. Ordem fixa, escala e qualidade variaram entre séries e a carga do host não foi registrada. Não se pode atribuir a diferença de tempo a uma causa específica. Escolhemos 1024 para o primeiro teste interativo. A mediana já ultrapassa o orçamento de 66,7 ms por quadro para 15 FPS sequenciais. Testar captura contínua via CDP separadamente. Não houve medição de FPS ou latência no iPad nessa rodada.
+
+## Retorno do iPad • 9f05d51
+
+O operador confirmou toque, envio de texto, rotação e atraso perceptível no arraste. O indicador exibiu 249 ms em uma interação. Esse valor isolado inclui o transporte e o desenho no Canvas e não estima a mediana. O contador chegou a três. A versão descartava toques recebidos enquanto aguardava o quadro anterior.
+
+Na segunda rodada, conferir cinco toques rápidos a partir de zero. Depois, arrastar verticalmente nos dois sentidos, soltar e verificar se a imagem se estabiliza sem saltar. A prévia local desloca até 256 px do último quadro por eixo. Podem aparecer faixas vazias nas bordas até a chegada do JPEG. O tratamento do cabeçalho fixo é específico do alvo sintético. Anotar cinco pares de tempos após a inicialização. Quadro mede da requisição até o desenho e JPEG mede somente a chamada CDP de captura no executor. A diferença inclui processamento do evento, gateway, rede e decodificação. Nenhum inclui a espera anterior ao envio.

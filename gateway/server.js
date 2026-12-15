@@ -29,6 +29,10 @@ function gateway(hash, target = 'http://captura:8080/') {
       for await (const chunk of req) chunks.push(chunk);
       const r = await fetch(target,{method:'POST',body:Buffer.concat(chunks),redirect:'error',signal:AbortSignal.timeout(55000)});
       if (!r.ok) return reject(r.status);
+      for (const header of ['x-scroll','x-capture-ms']) {
+        const value = r.headers.get(header);
+        if (value && /^[0-9,]+$/.test(value)) res.setHeader(header,value);
+      }
       res.writeHead(200,{'Content-Type':'image/jpeg'}).end(Buffer.from(await r.arrayBuffer()));
     } catch { reject(503); }
   });

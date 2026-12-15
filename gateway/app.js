@@ -2,17 +2,47 @@
   'use strict';
   function el(id) { return document.getElementById(id); }
   var canvas = el('screen'), ctx = canvas.getContext('2d'), key = '', busy = false;
-  var gesture = null, dx = 0, dy = 0;
+  var gesture = null, frame = null, bounds = [0,0,0,0,0];
+  var targetX = 0, targetY = 0, pending = false, paint = false, queue = [];
+  function draw() {
+    paint = false;
+    if (!frame) return;
+    var x = Math.max(-256,Math.min(256,bounds[0]-targetX));
+    var y = Math.max(-256,Math.min(256,bounds[1]-targetY)), h = bounds[4];
+    ctx.clearRect(0,0,1024,768);
+    if (!x && !y) { ctx.drawImage(frame,0,0); return; }
+    // Mantém o cabeçalho fixo do alvo durante a prévia do arraste.
+    ctx.drawImage(frame,0,0,1024,h,x,0,1024,h);
+    var height = 768-h-Math.abs(y);
+    if (height > 0) ctx.drawImage(frame,0,h+Math.max(0,-y),1024,height,
+      x,h+Math.max(0,y),1024,height);
+  }
+  function move(x,y) {
+    var nx = Math.max(0,Math.min(bounds[2],targetX+x));
+    var ny = Math.max(0,Math.min(bounds[3],targetY+y));
+    if (nx === targetX && ny === targetY) return;
+    targetX = nx;
+    targetY = ny;
+    pending = true;
+    if (!paint) {
+      paint = true;
+      if (window.requestAnimationFrame) window.requestAnimationFrame(draw);
+      else draw();
+    }
+    drain();
+  }
   function status(message) { el('status').textContent = message; }
   function resize() {
     gesture = null;
     canvas.style.width = Math.min(window.innerWidth, Math.max(160,window.innerHeight - 120)*4/3)+'px';
   }
   function drain() {
-    if (busy || (!dx && !dy)) return;
-    var event = {type:'scroll',x:dx,y:dy};
-    dx = dy = 0;
-    send(event);
+    if (busy) return;
+    if (queue.length) { send(queue.shift()); return; }
+    if (pending) {
+      pending = false;
+      send({type:'scroll',x:targetX,y:targetY});
+    }
   }
   function send(event) {
     if (busy) { status('Aguarde e repita'); return; }
@@ -20,7 +50,11 @@
     var xhr = new XMLHttpRequest(), start = Date.now();
     function fail() {
       busy = false;
-      dx = dy = 0;
+      queue = [];
+      pending = false;
+      targetX = bounds[0];
+      targetY = bounds[1];
+      draw();
       if (xhr.status === 401 || xhr.status === 429) {
         key = '';
         el('login').hidden = false;
@@ -38,11 +72,14 @@
       var img = new Image(), url = URL.createObjectURL(xhr.response);
       img.onerror = function () { URL.revokeObjectURL(url); fail(); };
       img.onload = function () {
-        ctx.drawImage(img,0,0);
+        frame = img;
+        bounds = xhr.getResponseHeader('X-Scroll').split(',').map(Number);
+        if (!pending && !queue.some(function (item) { return item.type === 'scroll'; })) { targetX = bounds[0]; targetY = bounds[1]; }
+        draw();
         URL.revokeObjectURL(url);
         el('login').hidden = true;
         el('panel').hidden = el('refresh').hidden = el('reset').hidden = false;
-        status('Quadro em '+(Date.now()-start)+' ms');
+        status('Quadro '+(Date.now()-start)+' ms · JPEG '+xhr.getResponseHeader('X-Capture-Ms')+' ms');
         busy = false;
         drain();
       };
@@ -69,7 +106,16 @@
     var r = canvas.getBoundingClientRect();
     return {x:Math.floor((t.clientX-r.left)*1024/r.width),y:Math.floor((t.clientY-r.top)*768/r.height)};
   }
-  function tap(p) { if (p.x>=0 && p.x<1024 && p.y>=0 && p.y<768) send({type:'tap',x:p.x,y:p.y}); }
+  function tap(p) {
+    if (p.x<0 || p.x>=1024 || p.y<0 || p.y>=768) return;
+    if (queue.length + (pending ? 2 : 1) > 8) { status('Aguarde e repita'); return; }
+    if (pending) {
+      queue.push({type:'scroll',x:targetX,y:targetY});
+      pending = false;
+    }
+    queue.push({type:'tap',x:p.x,y:p.y});
+    drain();
+  }
   canvas.onclick = function (e) { tap(point(e)); };
   canvas.addEventListener('touchstart',function (e) {
     e.preventDefault();
@@ -80,11 +126,10 @@
     if (!gesture || e.touches.length !== 1) return;
     var p = point(e.touches[0]), x = gesture.x-p.x, y = gesture.y-p.y;
     if (!gesture.drag && Math.abs(x)+Math.abs(y)<8) return;
-    dx = Math.min(2048,Math.max(-2048,dx+x));
-    dy = Math.min(2048,Math.max(-2048,dy+y));
+
     gesture = p;
     gesture.drag = true;
-    drain();
+    move(x,y);
   },false);
   canvas.addEventListener('touchend',function (e) {
     e.preventDefault();
@@ -94,9 +139,7 @@
   canvas.ontouchcancel = function () { gesture = null; };
   canvas.onwheel = function (e) {
     e.preventDefault();
-    dx = Math.max(-2048,Math.min(2048,dx+Math.round(e.deltaX)));
-    dy = Math.max(-2048,Math.min(2048,dy+Math.round(e.deltaY)));
-    drain();
+    move(Math.round(e.deltaX),Math.round(e.deltaY));
   };
   window.onresize = resize;
   resize();

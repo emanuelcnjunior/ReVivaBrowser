@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const gateway = require('../gateway/server');
 test('gateway exige código e origem válida e encaminha o evento ao executor fixo',async t => {
   const key = crypto.randomBytes(6).toString('hex');
-  const mock = http.createServer((req,res) => res.end('imagem'));
+  const mock = http.createServer((req,res) => res.writeHead(200,{'X-Scroll':'0,0,500,6000,90','X-Capture-Ms':'101'}).end('imagem'));
   await new Promise(resolve => mock.listen(0,'127.0.0.1',resolve));
   const server = gateway(crypto.createHash('sha256').update(key).digest('hex'),'http://127.0.0.1:'+mock.address().port);
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
@@ -16,7 +16,7 @@ test('gateway exige código e origem válida e encaminha o evento ao executor fi
         headers:{Host:'192.168.0.10:8787',Origin:origin,'X-ReViva':code}},async res => {
         let data = '';
         for await (const chunk of res) data += chunk;
-        resolve([res.statusCode,data]);
+        resolve([res.statusCode,data,res.headers['x-scroll'],res.headers['x-capture-ms']]);
       });
       req.on('error',reject);
       req.end('{"type":"frame"}');
@@ -24,7 +24,7 @@ test('gateway exige código e origem válida e encaminha o evento ao executor fi
   }
   assert.equal((await post('x'))[0],401);
   assert.equal((await post(key,'http://outro'))[0],403);
-  assert.deepEqual(await post(key),[200,'imagem']);
+  assert.deepEqual(await post(key),[200,'imagem','0,0,500,6000,90','101']);
   for(let i=0;i<9;i++) await post('x');
   assert.equal((await post('x'))[0],429);
 });
