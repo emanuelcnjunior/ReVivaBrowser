@@ -1,6 +1,9 @@
 name: reviva-browser
 services:
   alvo:
+    cpus: 0.25
+    mem_limit: 96m
+    pids_limit: 32
     image: python:3.13-alpine
     user: "65534:65534"
     read_only: true
@@ -15,6 +18,22 @@ services:
       interval: 10s
       timeout: 4s
       retries: 3
+  captura:
+    profiles: [benchmark]
+    build: ./browser
+    init: true
+    user: node
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 1.5
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    shm_size: 256m
+    pids_limit: 256
+    networks: [ensaio]
+    depends_on:
+      alvo:
+        condition: service_healthy
 networks:
   ensaio:
     internal: true

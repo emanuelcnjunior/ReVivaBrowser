@@ -1,10 +1,10 @@
 # Prova de conceito Cloud
 
-## Antes de dimensionar
+## Dimensionamento inicial
 
-Confirmar a chave SSH por canal confiável e rodar scripts/inventario.sh no servidor real. Registrar arquitetura, CPU, RAM disponível em horário de uso, GPU, espaço, cgroups, Engine, Compose, namespaces e porta. Conferir suporte da imagem Chromium à arquitetura. A estação de desenvolvimento não representa o servidor.
+O inventário fornecido indica dois núcleos físicos e quatro threads, 11 GiB de RAM com 7,4 GiB disponíveis, 1 GiB de swap em uso e 14 GiB livres em /opt. A porta 8787 não apareceu na consulta. Revalidar antes de publicar. A atividade de swap precisa de amostragem ao longo do tempo.
 
-Requisitos funcionais iniciais são Linux com Docker Compose, sandbox operacional, capacidade para um Chromium e gateway sem pressionar as demais aplicações, Wi-Fi local estável e iPad físico. Começar sem depender de GPU. Não reservar núcleos nem fixar RAM sem inventário. Medir carga de base e pico incremental por sessão com docker stats e cgroups, incluindo /dev/shm, falhas de memória, throttling e swap. Calcular capacidade pela menor folga de CPU e RAM dividida pelo respectivo pico incremental, preservando margem para o host. Revalidar em concorrência antes de aumentar o limite de uma sessão.
+Começar com uma sessão sem GPU. Limitar captura a 1,5 CPU, 1536 MiB de RAM e 256 MiB de memória compartilhada, sem swap adicional. São tetos experimentais. O alvo tem 0,25 CPU e 96 MiB. As quotas não limitam o build. Conferir espaço no diretório de dados do Docker antes de baixar imagens. Medir carga de base, memória, throttling e swap sob uso antes de ampliar.
 
 ## Sequência
 

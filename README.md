@@ -18,3 +18,17 @@ docker compose down
 ```
 
 O endereço interno http://alvo:8000/ será usado pelo Chromium. O JavaScript moderno nessa página é intencional. O cliente Safari terá código separado. O Compose de ensaio não guarda dados. Scripts de instalação e atualização do navegador dependerão da definição dos volumes, migrações e limites após a PoC.
+
+## Ensaio de captura no servidor
+
+Em um checkout atualizado, com Docker Compose, execute em horário de baixa carga. Confira antes o espaço disponível no armazenamento do Docker.
+
+```sh
+df -h "$(docker info --format '{{.DockerRootDir}}')"
+docker compose --profile benchmark config --quiet &&
+docker compose --profile benchmark up --build --abort-on-container-exit --exit-code-from captura captura
+```
+
+O perfil inicia somente o alvo sintético e o executor em rede interna. O ensaio verifica toque, texto e rolagem e imprime duas linhas JSON. Para cada perfil, descarta uma captura de aquecimento e mede 30 capturas JPEG via CDP. Os tempos p50 e p95 incluem a entrega ao Node. O tamanho médio é do JPEG. Esses resultados não medem streaming, Wi-Fi nem pintura no iPad.
+
+Se o sandbox falhar, mantenha-o ativo e registre o erro para revisar namespaces e seccomp. Após o ensaio, use `docker compose --profile benchmark down` para remover os containers de teste.

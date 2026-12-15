@@ -5,3 +5,4 @@
 - Pesquisa de viabilidade, arquitetura e protocolo de medição.
 - Inventário Linux somente de leitura e alvo sintético isolado em Compose.
 - Teste automatizado da lógica do alvo.
+- Perfil benchmark opcional para comparar JPEG em 1024 e 768 px com uma sessão isolada.
