@@ -1126,11 +1126,7 @@
 				"chroot"
 			],
 			"action": "SCMP_ACT_ALLOW",
-			"includes": {
-				"caps": [
-					"CAP_SYS_CHROOT"
-				]
-			}
+			"comment": "ReViva Browser: Chromium calls chroot inside its own user namespace"
 		},
 		{
 			"names": [

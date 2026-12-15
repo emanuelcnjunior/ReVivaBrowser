@@ -9,3 +9,4 @@
 - Alvo com HTML incorporado à imagem, IPv4 explícito, logs imediatos, verificação direta do conteúdo e diagnóstico de saúde.
 - Corrigidas as permissões de travessia de /site e leitura do HTML. O build verifica os dois arquivos com o UID 65534.
 - Perfil seccomp dedicado à captura com sandbox e diagnóstico de namespaces, AppArmor e encerramento por falta de memória.
+- Ajustada a regra seccomp de chroot para a inicialização do sandbox com cap_drop ALL.

@@ -14,5 +14,5 @@ for id in $(docker compose --profile benchmark ps -aq); do
   docker inspect --format '{{.Name}} exit={{.State.ExitCode}} OOM={{.State.OOMKilled}} AppArmor={{.AppArmorProfile}}' "$id"
 done
 if command -v journalctl >/dev/null; then
-  journalctl -k --since '10 minutes ago' --no-pager 2>/dev/null | grep -Ei 'apparmor="DENIED".*(userns|chrome)' | tail -5 || :
+  journalctl -k --since '10 minutes ago' --no-pager 2>/dev/null | grep -Ei 'apparmor="DENIED".*(userns|chrome|chroot|capname="sys_chroot")' | tail -5 || :
 fi
