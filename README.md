@@ -36,3 +36,7 @@ Se o sandbox falhar, mantenha-o ativo e registre o erro para revisar namespaces 
 ### Se o alvo ficar unhealthy
 
 Execute `./scripts/diagnostico.sh` antes de recriar o container. A saída inclui o histórico das verificações de saúde que fica fora de docker logs. A captura aguarda o alvo saudável. Ao modificar a página de ensaio, reconstrua a imagem com `docker compose up -d --build --wait alvo`.
+
+### Sandbox do Chromium
+
+Somente captura utiliza config/seccomp-chromium.json. Perfil derivado do [Moby](https://github.com/moby/profiles/blob/8c7b0d245fcc96dcb12ded02e1c2a976933cda90/seccomp/default.json), licença Apache 2.0 em config/LICENSE-moby. Alteração do ReViva em 15/12/2026, com uma regra adicional para clone, setns e unshare conforme [Playwright](https://playwright.dev/docs/docker). Isso amplia as chamadas permitidas ao executor para criar namespaces. Revisar o perfil ao atualizar o Docker. Mantemos usuário node, capabilities removidas, no-new-privileges e sandbox do Chromium. Se persistir a falha, execute ./scripts/diagnostico.sh logo após o ensaio para verificar limites do kernel e recusas do AppArmor.
