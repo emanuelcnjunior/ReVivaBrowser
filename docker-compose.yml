@@ -1,0 +1,20 @@
+name: reviva-browser
+services:
+  alvo:
+    image: python:3.13-alpine
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./tests/fixture:/site:ro
+    command: ["python", "-B", "-m", "http.server", "8000", "--directory", "/site"]
+    networks: [ensaio]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/',timeout=2)"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+networks:
+  ensaio:
+    internal: true

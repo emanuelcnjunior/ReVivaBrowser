@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>ReViva • alvo de ensaio</title>
+<style>
+body{background:#10141b;color:#f4f7fa;font:22px sans-serif}
+header{position:sticky;top:0;background:#19212d;padding:16px}
+button,input{font:inherit;padding:12px} button{background:#22d3b6}
+main{width:1600px;background:repeating-linear-gradient(90deg,transparent 0 99px,#438bff 99px 100px)}
+p{padding:24px;border-bottom:2px solid #98a4b5}
+</style>
+<header><button id="tap">Toques 0</button>
+<label>Texto <input id="texto"></label> <output id="eco"></output></header>
+<main></main>
+<script>
+// Página remota para Chromium. A interface do iPad será ES5.
+const botao = document.querySelector('#tap');
+let n = 0;
+botao.onclick = () => {
+  botao.textContent = 'Toques ' + (++n);
+  botao.style.background = n % 2 ? '#438bff' : '#22d3b6';
+};
+document.querySelector('#texto').oninput = e => {
+  document.querySelector('#eco').textContent = e.target.value;
+};
+for (let i = 1; i <= 80; i++) {
+  const linha = document.createElement('p');
+  linha.textContent = ('Linha ' + i + ' • Ação, café, coração  ').repeat(5);
+  document.querySelector('main').appendChild(linha);
+}
+</script>
+</html>
