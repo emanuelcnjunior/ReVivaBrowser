@@ -7,3 +7,4 @@
 - Teste automatizado da lógica do alvo.
 - Perfil benchmark opcional para comparar JPEG em 1024 e 768 px com uma sessão isolada.
 - Alvo com HTML incorporado à imagem, IPv4 explícito, logs imediatos, verificação direta do conteúdo e diagnóstico de saúde.
+- Corrigidas as permissões de travessia de /site e leitura do HTML. O build verifica os dois arquivos com o UID 65534.
