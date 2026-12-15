@@ -32,3 +32,7 @@ docker compose --profile benchmark up --build --abort-on-container-exit --exit-c
 O perfil inicia somente o alvo sintético e o executor em rede interna. O ensaio verifica toque, texto e rolagem e imprime duas linhas JSON. Para cada perfil, descarta uma captura de aquecimento e mede 30 capturas JPEG via CDP. Os tempos p50 e p95 incluem a entrega ao Node. O tamanho médio é do JPEG. Esses resultados não medem streaming, Wi-Fi nem pintura no iPad.
 
 Se o sandbox falhar, mantenha-o ativo e registre o erro para revisar namespaces e seccomp. Após o ensaio, use `docker compose --profile benchmark down` para remover os containers de teste.
+
+### Se o alvo ficar unhealthy
+
+Execute `./scripts/diagnostico.sh` antes de recriar o container. A saída inclui o histórico das verificações de saúde que fica fora de docker logs. A captura aguarda o alvo saudável. Ao modificar a página de ensaio, reconstrua a imagem com `docker compose up -d --build --wait alvo`.
