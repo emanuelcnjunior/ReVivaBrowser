@@ -24,7 +24,7 @@ function gateway(hash, target = 'http://captura:8080/') {
       errors++; return reject(401);
     }
     if (req.url === '/entrar') return res.writeHead(204).end();
-    if (!(Number(req.headers['content-length']) <= 1024)) return reject(413);
+    if (!(Number(req.headers['content-length']) <= 8192)) return reject(413);
     try {
       const start = performance.now();
       const chunks = [];
@@ -35,6 +35,8 @@ function gateway(hash, target = 'http://captura:8080/') {
         const value = r.headers.get(header);
         if (value && /^[0-9,]+$/.test(value)) res.setHeader(header,value);
       }
+      const address = r.headers.get('x-address');
+      if (address && address.length < 7000) res.setHeader('X-Address',address);
       const jpeg = Buffer.from(await r.arrayBuffer());
       res.setHeader('X-Server-Ms',Math.round(performance.now()-start));
       res.writeHead(200,{'Content-Type':'image/jpeg'}).end(jpeg);

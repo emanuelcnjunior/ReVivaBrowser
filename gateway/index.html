@@ -3,64 +3,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ReViva">
+<meta name="theme-color" content="#10141b">
 <title>ReViva Browser</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#10141b;color:#f4f7fa;font:16px -apple-system,sans-serif}
-header,form{display:flex;align-items:center;padding:6px;background:#19212d}
-strong{font-size:21px;margin:0 14px 0 5px}b{color:#22d3b6;font-size:14px}
-button,input{border:0;border-radius:10px;padding:0 14px;height:44px;margin:2px 4px;font:inherit;color:inherit}
-input{background:#10141b;flex:1;min-width:50px}button{background:#314360}button[type=submit]{background:#2365cf}
-#status{margin:0 10px 0 auto;color:#bdcce3;font-size:14px}
-#login{max-width:510px;margin:15vh auto;padding:26px;display:block;border-radius:18px}
-#login input{width:100%;margin:10px 0}p{color:#bdcce3;line-height:1.5}
-[hidden]{display:none!important}
-canvas{display:block;margin:auto;max-width:100%;touch-action:none;-webkit-touch-callout:none}
-#nav{padding:4px 8px}#nav button{font-size:21px;min-width:44px;padding:0 10px}
-#nav button:disabled{opacity:.35}
-#nav input{font-size:16px}
-#home{max-width:850px;margin:9vh auto;padding:0 32px}
-#home h1{font-size:36px;letter-spacing:-1px;margin-bottom:4px}
-#home h2{font-size:17px;color:#b2c0d5;margin-top:38px}
-#home button{text-align:left;vertical-align:top;width:46%;height:auto;min-height:112px;padding:18px;margin:4px 2% 8px 0;background:#19212d;border:1px solid #33445c}
-#home em{display:inline-block;background:#438bff;color:white;padding:10px 13px;border-radius:12px;margin-right:10px;font-weight:bold;font-style:normal}
-#books em{background:#22d3b6;color:#10141b}
-small{display:block;color:#bdcce3;margin-top:14px}
-#star{color:#ffd278}
-#exit{position:fixed;right:8px;bottom:8px;opacity:.85}
-.focus header,.focus #nav,.focus #keyboard{display:none}
-#status{font-variant-numeric:tabular-nums}
-@media(max-width:720px){#home button{width:100%}#nav button{padding:0 5px;min-width:36px}#status{font-size:12px}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#10141b;color:#f4f7fa;font:16px -apple-system,BlinkMacSystemFont,sans-serif}
+[hidden],.focus #nav,.focus #keyboard{display:none!important}
+button,input{border:0;border-radius:11px;height:44px;font:inherit;color:inherit;padding:0 12px}
+button{background:transparent;cursor:pointer;min-width:44px;touch-action:manipulation}
+button:active{background:#344359}button:disabled{opacity:.33}
+button[type=submit]{background:#3077ed;font-weight:600}
+input{background:#0e141e;min-width:40px;flex:1}
+input:focus{outline:2px solid #438bff}
+svg{display:block;margin:auto;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#nav,#keyboard{display:flex;align-items:center;background:#19212d;padding:4px 6px}
+#nav button{padding:0 10px}
+#address{margin:0 5px}#star{color:#ffd278;font-size:24px}
+#start svg,.brand svg{width:34px;height:34px;stroke:none}
+#start{padding:0 5px!important}
+#keyboard{position:fixed;bottom:0;left:0;right:0;z-index:4;box-shadow:0 -2px 15px #0006}
+#keyboard input{margin:0 6px}
+#status{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:5;max-width:94%;width:max-content;border-radius:14px;padding:9px 14px;background:#22314a;color:white;font-size:14px;pointer-events:none;text-align:center}
+#login{max-width:420px;margin:12vh auto;padding:32px;background:#19212d;border-radius:22px}
+#login input{width:100%;margin:10px 0 18px}#login button{width:100%}
+p,small{color:#b1bed1;line-height:1.45}small{display:block;font-size:14px}
+.brand{display:flex;align-items:center;font-size:23px;font-weight:700;letter-spacing:-.6px}
+.brand svg{margin:0 10px 0 0}
+.brand span{margin-left:auto;color:#22d3b6;font-size:13px;letter-spacing:0}
+#home{max-width:900px;margin:6vh auto;padding:0 28px 26px}
+h1{font-size:34px;letter-spacing:-1px;margin:32px 0 0}h2{font-size:18px;margin-top:32px}
+#home p{margin-top:7px}
+.tiles{display:flex;flex-wrap:wrap;margin:-6px}
+.tiles button{height:auto;min-height:118px;width:calc(33.333% - 12px);padding:16px;text-align:left;background:#19212d;margin:6px;border:1px solid #2b384c;border-radius:17px;font-weight:600;overflow-wrap:break-word}
+.tiles button:active{border-color:#438bff}
+.tiles small{margin-top:10px;font-weight:400}
+.tiles em{display:block;width:38px;line-height:38px;border-radius:12px;margin-bottom:14px;background:#438bff;text-align:center;font-style:normal;font-size:22px}
+#books em{background:#22d3b6;color:#10141b}#test em{background:#364965}
+#favorites button{min-height:64px}
+#panel{overflow:hidden;background:#10141b}
+canvas{display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}
+#exit{position:fixed;right:8px;top:8px;background:#19212de0;z-index:3}
+#more{position:absolute;right:6px;top:56px;z-index:6;padding:8px;background:#202c3d;box-shadow:0 8px 32px #0006;border-radius:16px;max-width:300px}
+#more button{text-align:left;width:100%}#timing{padding:12px;display:block;font-size:13px}
+@media(max-width:610px){#star,#next{display:none}.tiles button{width:calc(50% - 12px)}#nav{padding:4px 0}#nav button{min-width:38px;padding:0 5px}}
+@media(max-width:440px){#refresh,#expand{display:none}#home{padding:0 14px}}
 </style></head><body>
-<header><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#438bff"/><path d="M9 10l11 20 11-20" fill="none" stroke="#fff" stroke-width="5"/><circle cx="30" cy="11" r="6" fill="#22d3b6"/></svg>
-<strong>ReViva</strong><b>Cloud</b><span id="status">Aguardando código</span>
-</header>
-<form id="login"><h2>Conecte seu iPad</h2><p>Use o código temporário exibido no servidor ReViva.</p>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="logo" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#438bff"/><path d="M9 10l11 20 11-20" stroke="#fff" stroke-width="5"/><circle cx="30" cy="11" r="6" fill="#22d3b6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+</defs></svg>
+<div id="status" role="status" hidden></div>
+<form id="login">
+<div class="brand"><svg><use xlink:href="#logo"/></svg>ReViva<span>Browser 1.0</span></div>
+<h1>Conecte seu iPad</h1><p>Informe o código exibido no servidor da sua rede.</p>
 <label for="code">Código de acesso</label><input type="password" id="code" required maxlength="12" autocapitalize="off" autocomplete="off">
 <button type="submit">Conectar</button></form>
 <form id="nav" hidden>
-<button type="button" id="back" aria-label="Voltar">‹</button>
-<button type="button" id="next" aria-label="Avançar">›</button>
-<button type="button" id="start" aria-label="Início">⌂</button>
-<button type="button" id="refresh" aria-label="Atualizar quadro">↻</button>
-<input id="address" aria-label="Endereço autorizado" autocorrect="off" autocapitalize="off" spellcheck="false">
+<button type="button" id="start" aria-label="Início"><svg><use xlink:href="#logo"/></svg></button>
+<button type="button" id="back" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+<button type="button" id="next" aria-label="Avançar"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+<button type="button" id="refresh" aria-label="Atualizar"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button>
+<input id="address" aria-label="Pesquisar ou digitar endereço" placeholder="Pesquisar ou digitar endereço" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false">
 <button type="submit">Ir</button>
 <button type="button" id="star" aria-label="Favorito">☆</button>
-<button type="button" id="expand" aria-label="Ocultar barras">⛶</button>
+<button type="button" id="keys" aria-label="Teclado"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 9h.2m4 0h.2m4 0h.2m4 0h.2M5 12h.2m4 0h.2m4 0h.2m4 0h.2M8 15h8"/></svg></button>
+<button type="button" id="expand" aria-label="Ocultar barra"><svg><use xlink:href="#full"/></svg></button>
+<button type="button" id="menu" aria-label="Mais opções"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 </form>
+<div id="more" hidden><button id="reset">Reiniciar página</button><button id="fullscreen">Ocultar barra</button><button id="clear">Limpar histórico local</button><small id="timing">ReViva 1.0 · Rede local</small></div>
 <section id="home" hidden>
-<b>REVIVA &nbsp; / &nbsp; ACESSO LOCAL</b>
+<div class="brand"><svg><use xlink:href="#logo"/></svg>ReViva<span>● Conectado</span></div>
 <h1>Onde vamos?</h1><p>Navegação moderna para dispositivos de outras gerações.</p>
-<h2>Aplicações autorizadas</h2>
-<button id="books"><em>K</em>Komga Biblioteca<small>Catálogo e leitura · sem gravações</small></button>
-<button id="test"><em>V</em>Teste de interação<small>Toque, rolagem e digitação</small></button>
-<h2>Favoritos</h2>
-<p id="empty">Abra uma aplicação e toque na estrela para salvá-la aqui.</p>
-<button id="favbooks" hidden>Komga Biblioteca</button>
-<button id="favtest" hidden>Teste de interação</button>
+<h2>Atalhos</h2><div class="tiles">
+<button id="books"><em>K</em>Komga Biblioteca<small>Somente leitura</small></button>
+<button id="globo"><em>g</em>Globo<small>Notícias e atualidades</small></button>
+<button id="test"><em>V</em>Teste de interação<small>Toque e rolagem</small></button></div>
+<h2>Favoritos</h2><p id="empty">Toque na estrela para salvar uma página neste iPad.</p>
+<div class="tiles" id="favorites"></div>
+<h2 id="recentTitle" hidden>Recentes</h2><div id="recent" class="tiles"></div>
+<p><small>Rede local sem criptografia. Evite senhas e dados pessoais.</small></p>
 </section>
-<button id="exit" hidden>Mostrar barras</button>
-<div id="panel" hidden>
-<canvas width="1024" height="768" id="screen"></canvas>
-<form id="keyboard"><input id="text" maxlength="80" placeholder="Digite um texto de teste" aria-label="Texto de teste"><button id="submitText" type="submit">Enviar texto</button><button type="button" id="reset">Reiniciar</button></form>
-</div>
+<button id="exit" hidden aria-label="Mostrar barra"><svg viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/></svg></button>
+<div id="panel" hidden><canvas width="1024" height="768" id="screen"></canvas></div>
+<form id="keyboard" hidden><input id="text" maxlength="80" placeholder="Digite o texto" aria-label="Texto" autocomplete="off"><button id="submitText" type="submit">Enviar</button><button type="button" id="enter">Enter</button><button type="button" id="hideKeys" aria-label="Fechar teclado">✕</button></form>
 <script src="/app.js"></script></body></html>

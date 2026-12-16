@@ -2,18 +2,19 @@
   'use strict';
   function el(id) { return document.getElementById(id); }
   var canvas = el('screen'), ctx = canvas.getContext('2d'), key = '', busy = false;
+  var width = 1024, height = 768, resizing = false, resizeTimer, noticeTimer;
   var gesture = null, frame = null, bounds = [0,0,0,0,0];
   var targetX = 0, targetY = 0, pending = false, paint = false, queue = [];
   function draw() {
     paint = false;
     if (!frame) return;
-    if (site === 'books') { ctx.drawImage(frame,0,0); return; }
+    if (site !== 'test') { ctx.drawImage(frame,0,0); return; }
     // Recorta o JPEG já decodificado. Nunca apaga a tela entre quadros.
-    var x = Math.max(0,Math.min(frame.naturalWidth-1024,targetX-bounds[5]));
-    var y = Math.max(0,Math.min(frame.naturalHeight-768,targetY-bounds[6]));
+    var x = Math.max(0,Math.min(frame.naturalWidth-width,targetX-bounds[5]));
+    var y = Math.max(0,Math.min(frame.naturalHeight-height,targetY-bounds[6]));
     var h = bounds[4];
-    ctx.drawImage(frame,x,0,1024,h,0,0,1024,h);
-    ctx.drawImage(frame,x,h+y,1024,768-h,0,h,1024,768-h);
+    ctx.drawImage(frame,x,0,width,h,0,0,width,h);
+    ctx.drawImage(frame,x,h+y,width,height-h,0,h,width,height-h);
   }
   function move(x,y) {
     var nx = Math.max(0,Math.min(bounds[2],targetX+x));
@@ -22,27 +23,61 @@
     targetX = nx;
     targetY = ny;
     pending = true;
-    if (!paint && site !== 'books') {
+    if (!paint && site === 'test') {
       paint = true;
       if (window.requestAnimationFrame) window.requestAnimationFrame(draw);
       else draw();
     }
     drain();
   }
-  function status(message) { el('status').textContent = message; }
+  function status(message) {
+    if (message.indexOf('Quadro ') === 0 || message === 'Rolagem local') {
+      el('timing').textContent = message;
+      message = '';
+    }
+    window.clearTimeout(noticeTimer);
+    el('status').textContent = message;
+    el('status').hidden = !message;
+    if (message && message.indexOf('…')<0) noticeTimer = window.setTimeout(function () {
+      el('status').hidden = true;
+    },4000);
+  }
+  function dimensions() {
+    var w = window.innerWidth, h = window.innerHeight - (el('exit').hidden ? el('nav').offsetHeight : 0);
+    h = Math.max(160,h);
+    var scale = Math.min(1,1280/Math.max(w,h),Math.sqrt(1100000/(w*h)));
+    canvas.style.width = w+'px';
+    canvas.style.height = h+'px';
+    return {width:Math.max(160,Math.floor(w*scale)),height:Math.max(160,Math.floor(h*scale))};
+  }
   function resize() {
     gesture = null;
-    canvas.style.width = Math.min(window.innerWidth, Math.max(160,window.innerHeight - (el('exit').hidden ? 180 : 0))*4/3)+'px';
+    if (site === 'home' || !el('keyboard').hidden || !key) return;
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(function () {
+      if (site === 'home' || !el('keyboard').hidden || !key) return;
+      var size = dimensions();
+      if (size.width === width && size.height === height) return;
+      pending = false;
+      queue = [];
+      resizing = true;
+      drain();
+    },160);
   }
   // Solicita outra imagem antes de consumir toda a margem disponível.
   function needsFrame() {
-    if (site === 'books') return true;
+    if (site !== 'test') return true;
     var x = targetX-bounds[5], y = targetY-bounds[6];
     return (x<64 && bounds[5]>0) || (x>192 && bounds[5]+256<bounds[2]) ||
       (y<96 && bounds[6]>0) || (y>288 && bounds[6]+384<bounds[3]);
   }
   function drain() {
     if (busy) return;
+    if (resizing) {
+      resizing = false;
+      send({type:'frame'});
+      return;
+    }
     if (queue.length) { send(queue.shift()); return; }
     if (pending) {
       pending = false;
@@ -53,7 +88,11 @@
   function send(event) {
     if (busy) { status('Aguarde e repita'); return; }
     window.clearTimeout(timer);
-    if (site === 'books') {
+    var size = dimensions();
+    event.width = size.width;
+    event.height = size.height;
+    if (site === 'web') event.address = address;
+    if (site !== 'test') {
       event.site = site;
       if (!event.follow) retries = event.type === 'scroll' ? 1 : 3;
     }
@@ -76,7 +115,7 @@
         focusMode(false);
         el('panel').hidden = el('nav').hidden = true;
         status(xhr.status === 429 ? 'Aguarde 1 minuto' : 'Código inválido');
-      } else status('Falha de conexão. Tente novamente.');
+      } else status(xhr.status === 400 ? 'Endereço ou ação indisponível' : 'Não foi possível abrir. Tente atualizar.');
     }
     xhr.open('POST','/quadro',true);
     xhr.timeout = 60000;
@@ -90,11 +129,27 @@
       img.onerror = function () { URL.revokeObjectURL(url); fail(); };
       img.onload = function () {
         var meta = (xhr.getResponseHeader('X-Scroll') || '').split(',').map(Number);
-        if (meta.length !== 7 || img.naturalWidth !== (site === 'books' ? 1024 : 1280) || img.naturalHeight !== (site === 'books' ? 768 : 1152)) {
+        if (meta.length !== 7 || img.naturalWidth !== size.width+(site === 'test' ? 256 : 0) ||
+            img.naturalHeight !== size.height+(site === 'test' ? 384 : 0)) {
           URL.revokeObjectURL(url);
           fail();
           return;
         }
+        width = size.width;
+        height = size.height;
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        if (site === 'web') {
+          var actual = decodeURIComponent(xhr.getResponseHeader('X-Address') || '');
+          if (actual && actual !== address) {
+            if (event.navigate || event.type === 'reload') trail[cursor] = actual;
+            else { trail = trail.slice(0,cursor+1); cursor = trail.push(actual)-1; }
+            address = actual;
+            remember(address);
+            controls();
+          }
+        }
+        if (event.navigate) remember(destination());
         frame = img;
         bounds = meta;
         if (!pending && !queue.length) { targetX = bounds[0]; targetY = bounds[1]; }
@@ -107,7 +162,7 @@
           ' ms · Servidor '+xhr.getResponseHeader('X-Server-Ms')+' ms · Tela '+(end-received)+' ms');
         busy = false;
         drain();
-        if (!busy && site === 'books' && retries > 0) {
+        if (!busy && site !== 'test' && retries > 0) {
           timer = window.setTimeout(function () {
             retries--;
             send({type:'frame',follow:true});
@@ -118,33 +173,82 @@
     };
     xhr.send(JSON.stringify(event));
   }
-  var urls = {home:'reviva://inicio',test:'reviva://teste',books:'https://books2.emanuell.duckdns.org/'};
-  var site = 'home', trail = ['home'], cursor = 0, favorites = {}, timer, retries = 0;
+  var urls = {home:'',test:'reviva://teste',books:'https://books2.emanuell.duckdns.org/'};
+  var site = 'home', address = '', trail = ['home'], cursor = 0, timer, retries = 0;
+  var favorites = loadList('rv.stars'), recent = loadList('rv.recent');
+  function loadList(name) {
+    try {
+      var list = JSON.parse(window.localStorage.getItem(name) || '[]');
+      if (Array.isArray(list)) return list.filter(function (s) {
+        return typeof s === 'string' && (s === 'test' || s === 'books' || /^https:\/\//i.test(s));
+      }).slice(0,40);
+    } catch (ignore) {}
+    return [];
+  }
+  function store(name,list) {
+    try { window.localStorage.setItem(name,JSON.stringify(list)); }
+    catch (ignore) { status('Armazenamento indisponível neste iPad'); }
+  }
   try {
-    favorites.books = window.localStorage.getItem('rv.books') === '1';
-    favorites.test = window.localStorage.getItem('rv.test') === '1';
+    if (!window.localStorage.getItem('rv.stars')) {
+      ['books','test'].forEach(function (s) {
+        if (window.localStorage.getItem('rv.'+s) === '1') favorites.push(s);
+      });
+    }
   } catch (ignore) {}
+  function destination() { return site === 'web' ? address : site; }
+  function remember(dest) {
+    if (dest === 'home') return;
+    if (/^https:/i.test(dest)) dest = dest.split(/[?#]/)[0];
+    recent = [dest].concat(recent.filter(function (s) { return s !== dest; })).slice(0,6);
+    store('rv.recent',recent);
+  }
+  function tiles(id,list) {
+    var parent = el(id);
+    parent.textContent = '';
+    list.forEach(function (dest) {
+      var item = document.createElement('button');
+      item.textContent = dest === 'books' ? 'Komga Biblioteca' : dest === 'test' ? 'Teste de interação' :
+        dest.slice(8,66)+(dest.length>66 ? '…' : '');
+      item.onclick = function () { go(dest); };
+      parent.appendChild(item);
+    });
+  }
   function controls() {
     el('back').disabled = cursor === 0;
     el('next').disabled = cursor === trail.length-1;
-    el('star').disabled = el('expand').disabled = el('refresh').disabled = site === 'home';
-    el('star').textContent = favorites[site] ? '★' : '☆';
-    el('favbooks').hidden = !favorites.books;
-    el('favtest').hidden = !favorites.test;
-    el('empty').hidden = favorites.books || favorites.test;
-    el('address').value = urls[site];
+    el('star').disabled = el('keys').disabled = el('expand').disabled =
+      el('reset').disabled = el('fullscreen').disabled = el('refresh').disabled = site === 'home';
+    el('star').textContent = favorites.indexOf(destination())>=0 ? '★' : '☆';
+    if (site === 'home') {
+      el('empty').hidden = !!favorites.length;
+      el('recentTitle').hidden = !recent.length;
+      tiles('favorites',favorites);
+      tiles('recent',recent);
+    }
+    if (document.activeElement !== el('address')) el('address').value = site === 'web' ? address : urls[site];
+  }
+  function hideKeys() {
+    el('text').blur();
+    el('keyboard').hidden = true;
+    el('text').value = '';
   }
   function focusMode(enabled) {
+    hideKeys();
+    el('more').hidden = true;
     document.body.className = enabled ? 'focus' : '';
     el('exit').hidden = !enabled;
     resize();
   }
   function go(dest,step) {
-    if (busy) { status('Aguarde o quadro atual'); return; }
+    if (busy) { status('Aguarde a página carregar'); return; }
     window.clearTimeout(timer);
+    hideKeys();
+    el('more').hidden = true;
     if (step) cursor += step;
-    else if (dest !== site) { trail = trail.slice(0,cursor+1); cursor = trail.push(dest)-1; }
-    site = dest;
+    else if (dest !== destination()) { trail = trail.slice(0,cursor+1); cursor = trail.push(dest)-1; }
+    site = dest === 'home' || dest === 'books' || dest === 'test' ? dest : 'web';
+    address = site === 'web' ? dest : '';
     frame = null;
     gesture = null;
     pending = false;
@@ -152,34 +256,64 @@
     targetX = targetY = 0;
     el('panel').hidden = true;
     el('home').hidden = site !== 'home';
-    el('text').value = '';
-    el('text').placeholder = site === 'books' ? 'Buscar no catálogo' : 'Digite um texto de teste';
-    el('submitText').textContent = site === 'books' ? 'Buscar' : 'Enviar texto';
+    el('text').placeholder = site === 'books' ? 'Buscar no catálogo' : 'Digite o texto';
+    el('submitText').textContent = site === 'books' ? 'Buscar' : 'Enviar';
+    el('enter').hidden = site !== 'web';
+    window.scrollTo(0,0);
     controls();
-    if (site === 'home') { status('Conectado'); return; }
-    status(site === 'books' ? 'Abrindo Biblioteca…' : 'Abrindo teste…');
-    send({type:'frame'});
+    if (site === 'home') { status(''); return; }
+    status('Abrindo página…');
+    send({type:'frame',navigate:true});
   }
+  el('address').onfocus = function () { this.select(); };
   el('nav').onsubmit = function (e) {
     e.preventDefault();
-    var address = el('address').value.trim().toLowerCase().replace(/\/$/,'');
+    var raw = el('address').value.trim(), name = raw.toLowerCase().replace(/\/$/,'');
     el('address').blur();
-    if (address === 'reviva://inicio') go('home');
-    else if (address === 'reviva://teste') go('test');
-    else if (address === 'books2.emanuell.duckdns.org' || address === urls.books.slice(0,-1)) go('books');
-    else status('Endereço não autorizado');
+    if (!raw || name === 'reviva://inicio') go('home');
+    else if (name === 'reviva://teste') go('test');
+    else if (name === 'books2.emanuell.duckdns.org' || name === urls.books.slice(0,-1)) go('books');
+    else if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https:\/\//i.test(raw)) status('Use um endereço HTTPS público');
+    else if (/^https:\/\//i.test(raw)) go(raw);
+    else if (/^[^\s/]+\.[^\s/]+/.test(raw)) go('https://'+raw);
+    else go('https://www.google.com/search?q='+encodeURIComponent(raw));
   };
-  el('books').onclick = el('favbooks').onclick = function () { go('books'); };
-  el('test').onclick = el('favtest').onclick = function () { go('test'); };
+  el('globo').onclick = function () { go('https://globo.com/'); };
+  el('books').onclick = function () { go('books'); };
+  el('test').onclick = function () { go('test'); };
   el('start').onclick = function () { go('home'); };
   el('back').onclick = function () { if (cursor) go(trail[cursor-1],-1); };
   el('next').onclick = function () { if (cursor+1<trail.length) go(trail[cursor+1],1); };
-  el('expand').onclick = function () { if (frame) focusMode(true); };
+  el('fullscreen').onclick = el('expand').onclick = function () { if (frame) focusMode(true); };
   el('exit').onclick = function () { focusMode(false); };
+  el('menu').onclick = function () { el('more').hidden = !el('more').hidden; };
+  el('clear').onclick = function () {
+    recent = [];
+    store('rv.recent',recent);
+    trail = site === 'home' ? ['home'] : ['home',destination()];
+    cursor = trail.length-1;
+    el('more').hidden = true;
+    controls();
+  };
+  el('keys').onclick = function () {
+    el('more').hidden = true;
+    if (!el('keyboard').hidden) { hideKeys(); return; }
+    el('keyboard').hidden = false;
+    el('text').focus();
+  };
+  el('hideKeys').onclick = function () { hideKeys(); resize(); };
+  el('enter').onclick = function () {
+    if (queue.length > 6) { status('Aguarde e repita'); return; }
+    if (el('text').value) queue.push({type:'text',text:el('text').value});
+    hideKeys();
+    queue.push({type:'enter'});
+    drain();
+  };
   el('star').onclick = function () {
-    favorites[site] = !favorites[site];
-    try { window.localStorage.setItem('rv.'+site,favorites[site] ? '1' : '0'); }
-    catch (ignore) { status('Favorito salvo somente nesta sessão'); }
+    var dest = destination(), i = favorites.indexOf(dest);
+    if (i>=0) favorites.splice(i,1);
+    else { favorites.unshift(dest); favorites = favorites.slice(0,40); }
+    store('rv.stars',favorites);
     controls();
   };
   el('login').onsubmit = function (e) {
@@ -207,21 +341,22 @@
   };
   el('keyboard').onsubmit = function (e) {
     e.preventDefault();
-    el('text').blur();
+    var value = el('text').value;
+    hideKeys();
     if (queue.length >= 8) { status('Aguarde e repita'); return; }
-    queue.push({type:'text',text:el('text').value});
+    queue.push({type:'text',text:value});
     drain();
   };
-  el('refresh').onclick = function () { send({type:'frame'}); };
-  el('reset').onclick = function () { send({type:'reset'}); };
+  el('refresh').onclick = function () { send({type:site === 'web' ? 'reload' : 'frame'}); };
+  el('reset').onclick = function () { el('more').hidden = true; send({type:'reset'}); };
   function point(t) {
     var r = canvas.getBoundingClientRect();
-    return {x:Math.floor((t.clientX-r.left)*1024/r.width),y:Math.floor((t.clientY-r.top)*768/r.height)};
+    return {x:Math.floor((t.clientX-r.left)*width/r.width),y:Math.floor((t.clientY-r.top)*height/r.height)};
   }
   function tap(p) {
-    if (!frame || p.x<0 || p.x>=1024 || p.y<0 || p.y>=768) return;
-    if (queue.length + (pending && site === 'books' ? 2 : 1) > 8) { status('Aguarde e repita'); return; }
-    if (site === 'books') {
+    if (!frame || p.x<0 || p.x>=width || p.y<0 || p.y>=height) return;
+    if (queue.length + (pending && site !== 'test' ? 2 : 1) > 8) { status('Aguarde e repita'); return; }
+    if (site !== 'test') {
       if (pending) queue.push({type:'scroll',x:targetX,y:targetY});
       pending = false;
       queue.push({type:'tap',x:p.x,y:p.y});
@@ -260,6 +395,9 @@
     e.preventDefault();
     move(Math.round(e.deltaX),Math.round(e.deltaY));
   };
-  window.onresize = resize;
+  window.onorientationchange = window.onresize = resize;
+  window.onpageshow = function () {
+    if (key && frame && !busy && site !== 'home') send({type:'frame'});
+  };
   resize();
 }());

@@ -2,31 +2,42 @@
 
 Navegação moderna para dispositivos de outras gerações.
 
-**V1.0 em preparação** para iPad Air 1 com Safari no iOS 12.5.8, sem jailbreak. [Estudo e decisão técnica](docs/viabilidade.md) · [Protocolo de ensaio](docs/poc.md)
+**V1.0 para uso na rede local** · iPad Air 1 com Safari no iOS 12.5.8, sem jailbreak. [Estudo técnico](docs/viabilidade.md) · [Ensaios](docs/poc.md)
 
-A fase 2 inclui uma página inicial, um alvo sintético e o acesso experimental à Biblioteca em modo de leitura pelo Chromium. A navegação livre ainda está desativada. Use um diretório exclusivo, previsto em /opt/reviva-browser. Não conecte o projeto às redes ou volumes do Komga iPad.
+## Instalar ou atualizar
 
-## Primeiro teste no iPad
+No servidor 192.168.0.10, use um checkout exclusivo em /opt/reviva-browser. Na primeira instalação, clone a branch main do repositório nesse diretório vazio. Não conecte redes ou volumes do Komga iPad.
 
-No servidor, execute `./scripts/ipad.sh`. Abra http://192.168.0.10:8787 no Safari da mesma LAN e digite o código exibido no terminal. Cada inicialização gera um código novo. O container recebe o hash por configuração. O Safari envia o código em cada chamada autenticada. Uma pessoa por vez, pois todos com o código controlam a mesma página. Use apenas em rede isolada e confiável, sem conteúdo pessoal. HTTP transmite o código e os quadros sem criptografia. Não encaminhe a porta para a internet.
+```sh
+cd /opt/reviva-browser
+git pull --ff-only origin main && ./scripts/ipad.sh
+```
 
-Na página inicial, escolha **Komga Biblioteca** ou **Teste de interação**. A barra aceita somente https://books2.emanuell.duckdns.org/, reviva://teste e reviva://inicio. As setas percorrem as aplicações visitadas na sessão. Use os controles da Biblioteca para voltar de uma pasta ou fechar um livro. A estrela salva o atalho no armazenamento local do Safari. O botão de expansão oculta as barras do ReViva. As barras do Safari dependem do modo de abertura do iOS.
+O script reconstrói as imagens alteradas, recria o gateway e imprime o novo código. Para uma implantação limpa, execute `./scripts/ipad.sh parar` antes de atualizar. O perfil interativo reinicia os serviços após reinicialização do Docker, salvo parada explícita. Para gerar outro código e descartar a sessão anterior, pare e inicie novamente. Use `./scripts/ipad.sh logs` para diagnóstico.
+
+Abra http://192.168.0.10:8787 no Safari. Para aproveitar melhor a tela, use Compartilhar → Adicionar à Tela de Início e abra pelo ícone. O botão de expansão oculta a barra do ReViva. O botão flutuante a restaura. O Safari controla suas próprias barras.
+
+**Uso individual em LAN confiável.** O trecho iPad–gateway usa HTTP sem criptografia e transmite o código em cada pedido autenticado. Não use contas, senhas ou dados sensíveis. Quem tem o código pode controlar a mesma página. Não publique a porta na internet.
+
+## Navegar
+
+- Digite um domínio como globo.com, um endereço HTTPS ou termos para pesquisar no Google. A pesquisa envia os termos ao Google. Sites podem exigir recursos indisponíveis ou recusar o navegador automatizado.
+- Toque no campo remoto e depois no ícone de teclado para inserir texto. Enter envia o texto e aciona a tecla no site. Na Biblioteca, o teclado busca no catálogo.
+- O símbolo do ReViva abre o início. As setas reabrem endereços da sessão. O histórico recente guarda os seis últimos destinos sem consulta ou fragmento. Favoritos guardam o endereço selecionado completo. Ambos usam o armazenamento local do Safari. O menu permite limpar os recentes, reiniciar a página e consultar os tempos.
+- O Chromium redimensiona a página conforme a área do Safari. A barra ocupa 52 px. Para controlar o consumo, o quadro é limitado a 1,1 milhão de pixels e 1280 por eixo. O alvo de teste conserva uma margem adicional para prévia local. A Biblioteca e a web usam a área visível.
+- A sessão remota fecha após 15 minutos de inatividade. Trocar entre web, Biblioteca e teste descarta o contexto anterior. Após uma interação, o cliente busca alguns quadros adicionais para conteúdo assíncrono. A transmissão sob demanda não oferece vídeo contínuo ou áudio.
+
+## Limites da navegação
+
+O Chromium roda com sandbox, sem rota direta de internet. O serviço internet aceita túneis para nomes DNS com IPv4 público na porta 443, rejeita endereços privados e especiais e conecta ao IP validado. O navegador filtra as requisições web para HTTPS com GET, HEAD e OPTIONS. WebSockets, pop-ups, downloads e envios por POST ficam indisponíveis. A política exclui DuckDNS da navegação genérica. A Biblioteca usa o serviço de leitura separado, sem publicar portas. A validação de TLS do Chromium permanece ativa.
 
 ### Biblioteca
 
-Teste a busca na barra inferior, abra uma pasta e confira as capas. Em seguida abra um livro, mude de página e volte ao catálogo. O executor solicita alguns quadros adicionais para conteúdo assíncrono. Se algo ainda estiver carregando, use ↻ para buscar o quadro atual. A Biblioteca usa 1024 × 768 sem as margens do teste sintético, inclusive no leitor. A rolagem pode apresentar mais atraso. Trocar de aplicação remota descarta a página anterior.
-
-O serviço biblioteca não publica portas. Ele faz somente GET por HTTPS para o domínio fixo, valida IPv4 público, recusa redirecionamentos e limita as rotas. Não transmite cookies do usuário ou alterações de estado. O leitor pode avisar que não conseguiu salvar o progresso. Não use dados sensíveis. O trecho da conexão entre Safari e gateway ainda é HTTP. Se a rede resolver o domínio para IP privado ou não permitir acesso ao endereço público a partir da LAN, a Biblioteca poderá ficar indisponível. A interface depende da estrutura atual do Komga Biblioteca e não dá acesso geral à internet.
+Use o atalho Komga Biblioteca. O serviço faz somente GET por HTTPS para o domínio configurado, recusa redirecionamentos e limita as rotas. Não envia gravações de progresso ou favoritos. O leitor pode exibir um aviso de falha ao salvar. Se a rede resolver o domínio para IP privado ou impedir acesso ao endereço público, o catálogo poderá ficar indisponível.
 
 ### Teste de interação
 
-1. Toque em **Toques 0**. Confira se cada toque incrementa uma vez.
-2. Arraste a grade para cima, para baixo e para os lados. Gire o iPad e repita.
-3. Digite “ação” na barra inferior e toque em **Enviar texto**. O campo remoto deve exibir o texto. A barra substitui todo o valor desse campo.
-4. Use **Atualizar** para buscar outro quadro ou **Reiniciar** para abrir uma página limpa. Após 15 minutos ociosos o Chromium fecha. A próxima ação abre uma nova página.
-5. Para diagnóstico use `./scripts/ipad.sh logs`. Para encerrar o teste e retirar a publicação da porta, execute `./scripts/ipad.sh parar` antes de voltar ao benchmark.
-
-O cliente ES5 usa HTTP sob demanda, Canvas 1024 × 768 e JPEG 1280 × 1152 com margens para rolagem, qualidade 60. O indicador mede do envio da requisição até desenhar no Canvas, incluindo rede e decodificação. O primeiro quadro inclui a abertura do Chromium. A tela física pode atualizar depois. Durante o arraste, o cliente agrupa os movimentos pendentes. Não há vídeo contínuo ou teclado remoto genérico nesta fase.
+Abra o atalho de teste. Confira o contador de toques, arraste em ambos os eixos, digite “ação” pelo teclado e gire o iPad. Compare a área útil com e sem a barra. Pare a versão interativa antes do benchmark.
 
 ## Ensaio sem iPad
 

@@ -1,6 +1,13 @@
 # Histórico
 
-## V1.0 em preparação • 2026-12-15
+## V1.0 • rede local
+
+- Área do Chromium adaptada à orientação e ao tamanho real do Safari. Barra única de 52 px, teclado sob demanda e modo expandido.
+- Navegação HTTPS pública através de proxy de saída separado, pesquisa Google e atalho Globo. Biblioteca preservada no caminho dedicado de leitura.
+- Favoritos, recentes e reinício da página via menu. Reinício automático do perfil interativo com o Docker.
+- Validação local de interface e configuração. A execução integrada desta versão no servidor e no iPad ainda precisa de confirmação.
+
+## Preparação da V1.0 • 2026-12-15
 
 - Pesquisa de viabilidade, arquitetura e protocolo de medição.
 - Inventário Linux somente de leitura e alvo sintético isolado em Compose.

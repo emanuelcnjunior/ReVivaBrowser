@@ -1,11 +1,29 @@
 services:
+  alvo:
+    restart: unless-stopped
   captura:
+    restart: unless-stopped
     command: ["node", "interativo.js"]
-    networks: [controle, leitura]
+    networks: [controle, leitura, web]
     depends_on:
+      internet:
+        condition: service_started
       biblioteca:
         condition: service_started
+  internet:
+    restart: unless-stopped
+    build: ./gateway
+    command: ["node", "saida.js"]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.35
+    pids_limit: 48
+    networks: [web, externa]
   biblioteca:
+    restart: unless-stopped
     build: ./gateway
     command: ["node", "biblioteca.js"]
     init: true
@@ -17,6 +35,7 @@ services:
     pids_limit: 48
     networks: [leitura, saida]
   gateway:
+    restart: unless-stopped
     build: ./gateway
     init: true
     read_only: true
@@ -43,3 +62,6 @@ networks:
   leitura:
     internal: true
   saida: {}
+  web:
+    internal: true
+  externa: {}
