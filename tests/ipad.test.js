@@ -13,20 +13,35 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   class Request {
     open() {}
     setRequestHeader() {}
-    send(body) { requests.push(this); this.event = JSON.parse(body); }
+    send(body) { if (body === null) { this.status=204; this.onload(); return; } requests.push(this); this.event = JSON.parse(body); }
     getResponseHeader(name) { return name === 'X-Scroll' ? this.x+','+this.y+',600,5000,90,'+Math.max(0,this.x-128)+','+Math.max(0,this.y-192) : '88'; }
     finish(y=0,x=0) { this.x = x; this.status = 200; this.y = y; this.onload(); }
   }
-  const window = {innerWidth:768,innerHeight:1024,requestAnimationFrame:fn=>fn()};
+  var follow;
+  const window = {clearTimeout(){ follow=null; },setTimeout(fn){ follow=fn; },innerWidth:768,innerHeight:1024,requestAnimationFrame:fn=>fn()};
   vm.runInNewContext(fs.readFileSync(__dirname+'/../gateway/app.js','utf8'),{
-    window,document:{getElementById:element}, XMLHttpRequest:Request,
-    Image:class {naturalWidth=1280; naturalHeight=1152; set src(value){this.onload();}},URL:{createObjectURL(){},revokeObjectURL(){}}
+    window,document:{body:{},getElementById:element}, XMLHttpRequest:Request,
+    Image:class {set src(value){
+      const books = requests.at(-1).event.site === 'books';
+      this.naturalWidth = books ? 1024 : 1280;
+      this.naturalHeight = books ? 768 : 1152;
+      this.onload();
+    }},URL:{createObjectURL(){},revokeObjectURL(){}}
   });
   const touch = y => ({preventDefault(){},touches:[{clientX:15,clientY:y}]});
-  element('code').value='test';
+  element('code').value='abcdef123456';
   element('code').blur=()=>{};
   element('login').onsubmit(touch(0));
+  assert.equal(requests.length,0);
+  assert.equal(element('home').hidden,false);
+  element('address').value='http://localhost/';
+  element('address').blur=()=>{};
+  element('nav').onsubmit(touch(0));
+  assert.equal(requests.length,0);
+  element('test').onclick();
   requests[0].finish();
+  element('star').onclick();
+  assert.equal(element('favtest').hidden,false);
   for(let i=0;i<5;i++){canvas.touchstart(touch(20));canvas.touchend(touch(20));}
   assert.equal(requests.length,2);
   for(let i=1;i<=5;i++){
@@ -59,7 +74,24 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   assert.equal(requests.length,9);
   element('refresh').onclick();
   assert.deepEqual(requests[9].event,{type:'frame',left:230,top:560});
-  for (const draw of draws) {
+  requests[9].finish(560,230);
+  element('back').onclick();
+  assert.equal(element('home').hidden,false);
+  element('books').onclick();
+  assert.equal(requests[10].event.site,'books');
+  assert.equal(element('next').disabled,true);
+  requests[10].finish();
+  assert.equal(draws.at(-1).length,3);
+  assert.equal(element('panel').hidden,false);
+  follow();
+  assert.equal(requests[11].event.follow,true);
+  requests[11].finish();
+  element('expand').onclick();
+  assert.equal(element('exit').hidden,false);
+  element('exit').onclick();
+  element('start').onclick();
+  assert.equal(follow,null);
+  for (const draw of draws.filter(d=>d.length===9)) {
     assert.ok(draw[1]>=0 && draw[1]+draw[3]<=1280);
     assert.ok(draw[2]>=0 && draw[2]+draw[4]<=1152);
   }

@@ -1,7 +1,21 @@
 services:
   captura:
     command: ["node", "interativo.js"]
-    networks: [controle]
+    networks: [controle, leitura]
+    depends_on:
+      biblioteca:
+        condition: service_started
+  biblioteca:
+    build: ./gateway
+    command: ["node", "biblioteca.js"]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.35
+    pids_limit: 48
+    networks: [leitura, saida]
   gateway:
     build: ./gateway
     init: true
@@ -26,3 +40,6 @@ networks:
   controle:
     internal: true
   lan: {}
+  leitura:
+    internal: true
+  saida: {}

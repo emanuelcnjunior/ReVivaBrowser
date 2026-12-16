@@ -15,7 +15,7 @@ function gateway(hash, target = 'http://captura:8080/') {
       const [type,file] = assets.get(req.url);
       return res.writeHead(200,{'Content-Type':type+'; charset=utf-8'}).end(fs.readFileSync(__dirname+'/'+file));
     }
-    if (req.method !== 'POST' || req.url !== '/quadro') return reject(404);
+    if (req.method !== 'POST' || !['/quadro','/entrar'].includes(req.url)) return reject(404);
     if (req.headers.origin && req.headers.origin !== 'http://'+host) return reject(403);
     if (Date.now() >= until) { errors = 0; until = Date.now()+60000; }
     if (errors >= 10) return reject(429);
@@ -23,6 +23,7 @@ function gateway(hash, target = 'http://captura:8080/') {
     if (!crypto.timingSafeEqual(digest,Buffer.from(hash,'hex'))) {
       errors++; return reject(401);
     }
+    if (req.url === '/entrar') return res.writeHead(204).end();
     if (!(Number(req.headers['content-length']) <= 1024)) return reject(413);
     try {
       const start = performance.now();

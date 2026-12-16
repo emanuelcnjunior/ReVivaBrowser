@@ -1,25 +1,36 @@
 const http = require('node:http');
 const { chromium } = require('playwright');
 
-let view, browser, page, cdp, busy = false, idle;
+let current, view, browser, page, cdp, busy = false, idle;
 async function close() {
   clearTimeout(idle);
   const old = browser;
   browser = page = cdp = null;
   if (old) await old.close().catch(() => {});
 }
-async function open() {
+async function open(site) {
+  current = site;
+  const books = site === 'books';
   browser = await chromium.launch({ chromiumSandbox: true, timeout: 30000 });
   page = await browser.newPage({
-    viewport: { width: 1280, height: 1152 }, hasTouch: true, serviceWorkers: 'block'
+    viewport: books ? { width:1024, height:768 } : { width: 1280, height: 1152 }, hasTouch: true, serviceWorkers: 'block'
   });
   page.setDefaultTimeout(10000);
-  const url = 'http://alvo:8000/';
-  await page.route('**/*', route => route.request().url() === url &&
-    route.request().method() === 'GET' ? route.continue() : route.abort());
+  const url = books ? 'http://biblioteca:8081/' : 'http://alvo:8000/';
+  await page.context().route('**/*', route => {
+    const request = route.request();
+    const valid = request.method() === 'GET' &&
+      (request.url() === url || (books && request.url().startsWith(url) && !request.isNavigationRequest()));
+    return valid ? route.continue() : route.abort();
+  });
+  await page.context().routeWebSocket('**/*', socket => socket.close());
   cdp = await page.context().newCDPSession(page);
-  const response = await page.goto(url);
+  const response = await page.goto(url,{waitUntil:'domcontentloaded',timeout:20000});
   if (response.status() !== 200) throw Error('alvo indisponível');
+  if (books) {
+    await page.addStyleTag({content:'#fav,[data-status],#status,#end,#refresh,#autoLabel {display:none!important}'});
+    return;
+  }
   // A página sintética mantém o layout original dentro da área de captura ampliada.
   await page.addStyleTag({content:'body{width:1008px;margin-top:0}'});
   view = await position(0,0);
@@ -36,10 +47,39 @@ function position(x,y) {
   },[x,y]);
 }
 const inteiro = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+async function library(event) {
+  const {type,x,y,text} = event;
+  if (type === 'tap' && inteiro(x,0,1023) && inteiro(y,0,767)) {
+    await page.touchscreen.tap(x,y);
+  } else if (type === 'scroll' && inteiro(x,0,100000) && inteiro(y,0,100000)) {
+    await page.evaluate(([left,top]) => {
+      const reader = document.querySelector('#reader');
+      const root = reader && !reader.hidden ? document.querySelector('#scroll') : document.scrollingElement;
+      root.scrollTo(left,top);
+    },[x,y]);
+  } else if (type === 'text' && typeof text === 'string' && text.length <= 80) {
+    if (!await page.locator('#search').isVisible()) return null;
+    await page.fill('#search',text,{timeout:2000});
+    await page.waitForTimeout(300);
+  } else if (type !== 'frame' && type !== 'reset') return null;
+  if (type !== 'scroll') await page.waitForTimeout(120);
+  return page.evaluate(() => {
+    const reader = document.querySelector('#reader');
+    const root = reader && !reader.hidden ? document.querySelector('#scroll') : document.scrollingElement;
+    return [root.scrollLeft,root.scrollTop,root.scrollWidth-root.clientWidth,root.scrollHeight-root.clientHeight,0,0,0].map(n=>Math.max(0,Math.round(n)));
+  });
+}
 async function render(event) {
+  const site = event.site || 'test';
+  if (site !== 'books' && site !== 'test') return null;
+  if (event.type === 'reset' || current !== site) await close();
+  if (!page) await open(site);
+  const bounds = site === 'books' ? await library(event) : await fixture(event);
+  if (!bounds) return null;
+  return capture(bounds);
+}
+async function fixture(event) {
   const { type, x, y, text } = event;
-  if (type === 'reset') await close();
-  if (!page) await open();
   if (['tap','text','frame'].includes(type) && (event.left !== undefined || event.top !== undefined)) {
     if (!inteiro(event.left,0,100000) || !inteiro(event.top,0,100000)) return null;
     if (event.left !== view[0] || event.top !== view[1]) view = await position(event.left,event.top);
@@ -55,7 +95,9 @@ async function render(event) {
     return null;
   }
   if (type === 'tap' || type === 'text') view = await position(view[0],view[1]);
-  const bounds = view;
+  return view;
+}
+async function capture(bounds) {
   const start = performance.now();
   let timer;
   try {
@@ -85,7 +127,7 @@ http.createServer(async (req,res) => {
       'Content-Type':'image/jpeg', 'X-Scroll':frame.bounds.join(','), 'X-Capture-Ms':frame.ms
     }).end(frame.jpeg);
   } catch (error) {
-    console.error('Falha na captura',error.name);
+    console.error('Falha na captura',current,error.name,error.message === 'alvo indisponível' ? 'HTTP indisponível' : '');
     await close();
     res.writeHead(503).end();
   } finally {

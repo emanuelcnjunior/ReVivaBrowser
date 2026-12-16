@@ -14,3 +14,5 @@
 - Prévia local durante arraste, fila limitada de toques rápidos, captura direta pelo CDP e tempos separados de quadro e JPEG.
 - Prévia com margens na página de ensaio para evitar faixas vazias no arraste e preservar o cabeçalho.
 - Rolagem curta reutiliza o último quadro do alvo. Toques sincronizam a posição exibida. Indicadores adicionais de tempo do servidor e do Canvas.
+- Página inicial com favoritos locais, histórico de aplicações na sessão, barra de destinos autorizados e modo de leitura sem barras do ReViva.
+- Integração experimental da Biblioteca com busca e leitor, serviço separado para GET em rotas específicas, sem persistência remota de leitura.
