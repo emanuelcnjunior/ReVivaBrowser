@@ -7,7 +7,7 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   const requests = [], draws = [], elements = {};
   const element = id => elements[id] ||= {style:{},blur(){},appendChild(){},hidden:true,offsetHeight:52};
   const canvas = element('screen');
-  canvas.getContext = () => ({drawImage(...args){draws.push(args);}});
+  canvas.getContext = () => ({clearRect(){},drawImage(...args){draws.push(args);}});
   canvas.getBoundingClientRect = () => ({top:0,left:0,width:512,height:384});
   canvas.addEventListener = (type,fn) => { canvas[type] = fn; };
   class Request {
@@ -27,8 +27,8 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
     window,document:{body:{},getElementById:element,createElement:()=>({})}, XMLHttpRequest:Request,
     Image:class {set src(value){
       const event = requests.at(-1).event;
-      this.naturalWidth = event.width + (event.site ? 0 : 256);
-      this.naturalHeight = event.height + (event.site ? 0 : 384);
+      this.naturalWidth = event.site === 'web' ? Math.round(event.width*0.8) : event.width + (event.site ? 0 : 256);
+      this.naturalHeight = event.site === 'web' ? Math.round(event.height*0.8) : event.height + (event.site ? 0 : 384);
       this.onload();
     }},URL:{createObjectURL(){},revokeObjectURL(){}}
   });
@@ -85,7 +85,7 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   assert.equal(requests[10].event.site,'books');
   assert.equal(element('next').disabled,true);
   requests[10].finish();
-  assert.equal(draws.at(-1).length,3);
+  assert.equal(draws.at(-1).length,5);
   assert.equal(element('panel').hidden,false);
   follow();
   assert.equal(requests[11].event.follow,true);
@@ -95,8 +95,9 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   element('exit').onclick();
   element('start').onclick();
   assert.equal(follow,null);
+  window.visualViewport={width:768,height:1024,scale:1};
   window.innerWidth=768;
-  window.innerHeight=1024;
+  window.innerHeight=1100;
   element('address').value='globo.com';
   element('nav').onsubmit(touch(0));
   assert.deepEqual(requests[12].event,{type:'frame',site:'web',address:'https://globo.com',navigate:true,width:768,height:972});
@@ -106,6 +107,7 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   resize();
   assert.equal(requests[13].event.height,1024);
   requests[13].finish();
+  window.visualViewport=null;
   window.innerWidth=1024;
   window.innerHeight=768;
   window.onresize();
@@ -113,6 +115,21 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   requests[14].finish();
   assert.equal(canvas.width,1024);
   assert.equal(canvas.height,768);
+  element('exit').onclick();
+  resize();
+  requests[15].finish();
+  wheel(0,120);
+  assert.equal(draws.at(-1)[2],-120);
+  assert.equal(requests[16].event.type,'scroll');
+  element('start').onclick();
+  assert.equal(element('home').hidden,false);
+  assert.equal(element('panel').hidden,true);
+  element('books').onclick();
+  requests[16].finish();
+  assert.equal(element('panel').hidden,true);
+  assert.equal(requests[17].event.site,'books');
+  requests[17].finish();
+  assert.equal(element('panel').hidden,false);
   for (const draw of draws.filter(d=>d.length===9)) {
     assert.ok(draw[1]>=0 && draw[1]+draw[3]<=1280);
     assert.ok(draw[2]>=0 && draw[2]+draw[4]<=1152);

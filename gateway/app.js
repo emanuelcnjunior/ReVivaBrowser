@@ -3,12 +3,20 @@
   function el(id) { return document.getElementById(id); }
   var canvas = el('screen'), ctx = canvas.getContext('2d'), key = '', busy = false;
   var width = 1024, height = 768, resizing = false, resizeTimer, noticeTimer;
+  var generation = 0, deferred = null;
   var gesture = null, frame = null, bounds = [0,0,0,0,0];
   var targetX = 0, targetY = 0, pending = false, paint = false, queue = [];
   function draw() {
     paint = false;
     if (!frame) return;
-    if (site !== 'test') { ctx.drawImage(frame,0,0); return; }
+    if (site !== 'test') {
+      // Mostra o deslocamento antes de receber a próxima imagem do servidor.
+      var left = Math.max(-width/3,Math.min(width/3,bounds[0]-targetX));
+      var top = Math.max(-height/3,Math.min(height/3,bounds[1]-targetY));
+      if (left || top) ctx.clearRect(0,0,width,height);
+      ctx.drawImage(frame,left,top,width,height);
+      return;
+    }
     // Recorta o JPEG já decodificado. Nunca apaga a tela entre quadros.
     var x = Math.max(0,Math.min(frame.naturalWidth-width,targetX-bounds[5]));
     var y = Math.max(0,Math.min(frame.naturalHeight-height,targetY-bounds[6]));
@@ -17,13 +25,14 @@
     ctx.drawImage(frame,x,h+y,width,height-h,0,h,width,height-h);
   }
   function move(x,y) {
+    if (!frame || resizing) return;
     var nx = Math.max(0,Math.min(bounds[2],targetX+x));
     var ny = Math.max(0,Math.min(bounds[3],targetY+y));
     if (nx === targetX && ny === targetY) return;
     targetX = nx;
     targetY = ny;
     pending = true;
-    if (!paint && site === 'test') {
+    if (!paint) {
       paint = true;
       if (window.requestAnimationFrame) window.requestAnimationFrame(draw);
       else draw();
@@ -43,7 +52,10 @@
     },4000);
   }
   function dimensions() {
-    var w = window.innerWidth, h = window.innerHeight - (el('exit').hidden ? el('nav').offsetHeight : 0);
+    var visual = window.visualViewport;
+    var useVisual = visual && visual.scale === 1 && el('keyboard').hidden;
+    var w = Math.round(useVisual ? visual.width : window.innerWidth);
+    var h = Math.round(useVisual ? visual.height : window.innerHeight) - (el('exit').hidden ? el('nav').offsetHeight : 0);
     h = Math.max(160,h);
     var scale = Math.min(1,1280/Math.max(w,h),Math.sqrt(1100000/(w*h)));
     canvas.style.width = w+'px';
@@ -53,13 +65,14 @@
   function resize() {
     gesture = null;
     if (site === 'home' || !el('keyboard').hidden || !key) return;
+    dimensions();
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(function () {
       if (site === 'home' || !el('keyboard').hidden || !key) return;
       var size = dimensions();
       if (size.width === width && size.height === height) return;
       pending = false;
-      queue = [];
+      queue = queue.filter(function (item) { return item.type === 'text' || item.type === 'enter'; });
       resizing = true;
       drain();
     },160);
@@ -73,6 +86,12 @@
   }
   function drain() {
     if (busy) return;
+    if (deferred) {
+      var next = deferred;
+      deferred = null;
+      send(next);
+      return;
+    }
     if (resizing) {
       resizing = false;
       send({type:'frame'});
@@ -86,7 +105,10 @@
     }
   }
   function send(event) {
-    if (busy) { status('Aguarde e repita'); return; }
+    if (busy) {
+      if (!event.follow) deferred = event;
+      return;
+    }
     window.clearTimeout(timer);
     var size = dimensions();
     event.width = size.width;
@@ -101,8 +123,16 @@
       event.top = targetY;
     }
     busy = true;
+    var id = generation;
     var xhr = new XMLHttpRequest(), start = Date.now();
+    function obsolete() {
+      if (id === generation) return false;
+      busy = false;
+      drain();
+      return true;
+    }
     function fail() {
+      if (obsolete()) return;
       busy = false;
       queue = [];
       pending = false;
@@ -123,14 +153,19 @@
     xhr.setRequestHeader('X-ReViva',key);
     xhr.onerror = xhr.ontimeout = fail;
     xhr.onload = function () {
+      if (obsolete()) return;
       if (xhr.status !== 200) { fail(); return; }
       var received = Date.now();
       var img = new Image(), url = URL.createObjectURL(xhr.response);
       img.onerror = function () { URL.revokeObjectURL(url); fail(); };
       img.onload = function () {
+        if (id !== generation) { URL.revokeObjectURL(url); obsolete(); return; }
         var meta = (xhr.getResponseHeader('X-Scroll') || '').split(',').map(Number);
-        if (meta.length !== 7 || img.naturalWidth !== size.width+(site === 'test' ? 256 : 0) ||
-            img.naturalHeight !== size.height+(site === 'test' ? 384 : 0)) {
+        var raster = site === 'web' ? 0.8 : 1;
+        var validImage = Math.abs(img.naturalWidth-size.width*raster-(site === 'test' ? 256 : 0)) <= 1 &&
+          Math.abs(img.naturalHeight-size.height*raster-(site === 'test' ? 384 : 0)) <= 1;
+        if (meta.length !== 7 || !(validImage || (site === 'web' &&
+            img.naturalWidth === size.width && img.naturalHeight === size.height))) {
           URL.revokeObjectURL(url);
           fail();
           return;
@@ -241,7 +276,10 @@
     resize();
   }
   function go(dest,step) {
-    if (busy) { status('Aguarde a página carregar'); return; }
+    generation++;
+    deferred = null;
+    resizing = false;
+    window.clearTimeout(resizeTimer);
     window.clearTimeout(timer);
     hideKeys();
     el('more').hidden = true;
@@ -347,14 +385,17 @@
     queue.push({type:'text',text:value});
     drain();
   };
-  el('refresh').onclick = function () { send({type:site === 'web' ? 'reload' : 'frame'}); };
+  el('refresh').onclick = function () {
+    if (!frame) { go(destination()); return; }
+    send({type:site === 'web' ? 'reload' : 'frame'});
+  };
   el('reset').onclick = function () { el('more').hidden = true; send({type:'reset'}); };
   function point(t) {
     var r = canvas.getBoundingClientRect();
     return {x:Math.floor((t.clientX-r.left)*width/r.width),y:Math.floor((t.clientY-r.top)*height/r.height)};
   }
   function tap(p) {
-    if (!frame || p.x<0 || p.x>=width || p.y<0 || p.y>=height) return;
+    if (!frame || resizing || p.x<0 || p.x>=width || p.y<0 || p.y>=height) return;
     if (queue.length + (pending && site !== 'test' ? 2 : 1) > 8) { status('Aguarde e repita'); return; }
     if (site !== 'test') {
       if (pending) queue.push({type:'scroll',x:targetX,y:targetY});
@@ -396,6 +437,7 @@
     move(Math.round(e.deltaX),Math.round(e.deltaY));
   };
   window.onorientationchange = window.onresize = resize;
+  if (window.visualViewport) window.visualViewport.addEventListener('resize',resize);
   window.onpageshow = function () {
     if (key && frame && !busy && site !== 'home') send({type:'frame'});
   };

@@ -1,5 +1,12 @@
 # Histórico
 
+
+## V1.0.1
+
+- Prévia do arraste na web e na Biblioteca, com qualidade reduzida durante o movimento. A web solicita rasterização a 80% por eixo.
+- Início e troca de destino durante requisições pendentes, descarte de respostas antigas e ajuste ao tamanho visível do Safari.
+- Redução das esperas fixas e encerramento de operações travadas no Chromium.
+
 ## V1.0 • rede local
 
 - Área do Chromium adaptada à orientação e ao tamanho real do Safari. Barra única de 52 px, teclado sob demanda e modo expandido.

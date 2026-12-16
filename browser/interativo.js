@@ -17,7 +17,7 @@ async function open(site, address) {
     ...(web ? {proxy:{server:'http://internet:3128',bypass:'<-loopback>'},args:['--disable-quic']} : {})
   });
   page = await browser.newPage({
-    viewport: screenSize(), hasTouch:true, serviceWorkers:'block', acceptDownloads:false, locale:'pt-BR'
+    viewport: screenSize(), deviceScaleFactor:web ? 0.8 : 1, hasTouch:true, serviceWorkers:'block', acceptDownloads:false, locale:'pt-BR'
   });
   page.setDefaultTimeout(10000);
   const url = web ? address : books ? 'http://biblioteca:8081/' : 'http://alvo:8000/';
@@ -46,7 +46,7 @@ async function open(site, address) {
 }
 async function navigate(address) {
   await page.goto(address,{waitUntil:'commit',timeout:18000});
-  await page.waitForLoadState('domcontentloaded',{timeout:3500}).catch(()=>{});
+  await page.waitForLoadState('domcontentloaded',{timeout:1200}).catch(()=>{});
   if (!publicURL(page.url())) throw Error('destino inválido');
 }
 function screenSize() {
@@ -92,9 +92,9 @@ async function remote(event) {
       if (!await page.locator('#search').isVisible()) return null;
       await page.fill('#search',text,{timeout:2000});
     }
-    await page.waitForTimeout(300);
+    if (current === 'books') await page.waitForTimeout(300);
   } else if (type !== 'frame' && type !== 'reset') return null;
-  if (type !== 'scroll') await page.waitForTimeout(120);
+  if (type === 'tap' || type === 'enter') await page.waitForTimeout(35);
   return page.evaluate(books => {
     const reader = books && document.querySelector('#reader');
     const root = reader && !reader.hidden ? document.querySelector('#scroll') : document.scrollingElement;
@@ -117,9 +117,17 @@ async function render(event) {
     }
     if (site === 'web' && event.navigate) await navigate(event.address);
   }
-  const bounds = site === 'test' ? await fixture(event) : await remote(event);
+  let bounds;
+  try {
+    bounds = site === 'test' ? await fixture(event) : await remote(event);
+  } catch (error) {
+    // Uma navegação iniciada por toque pode substituir o documento durante a leitura.
+    if (site !== 'web' || !/Execution context was destroyed|because of a navigation/.test(error.message)) throw error;
+    await page.waitForLoadState('domcontentloaded',{timeout:1500}).catch(()=>{});
+    bounds = await remote({type:'frame'});
+  }
   if (!bounds) return null;
-  return capture(bounds);
+  return capture(bounds,event.type === 'scroll');
 }
 async function fixture(event) {
   const { type, x, y, text } = event;
@@ -140,12 +148,12 @@ async function fixture(event) {
   if (type === 'tap' || type === 'text') view = await position(view[0],view[1]);
   return view;
 }
-async function capture(bounds) {
+async function capture(bounds, moving) {
   const start = performance.now();
   let timer;
   try {
     const { data } = await Promise.race([
-      cdp.send('Page.captureScreenshot', {format:'jpeg', quality:60, captureBeyondViewport:false}),
+      cdp.send('Page.captureScreenshot', {format:'jpeg', quality:moving ? 45 : 60, optimizeForSpeed:true, captureBeyondViewport:false}),
       new Promise((_, reject) => { timer = setTimeout(() => reject(Error('timeout')),10000); })
     ]);
     return { jpeg:Buffer.from(data,'base64'), bounds, ms:Math.round(performance.now()-start) };
@@ -164,7 +172,15 @@ http.createServer(async (req,res) => {
       if ((size += chunk.length) > 8192) return res.writeHead(413).end();
       chunks.push(chunk);
     }
-    const frame = await render(JSON.parse(Buffer.concat(chunks)));
+    const event = JSON.parse(Buffer.concat(chunks));
+    // Se o renderer parar de responder, fechar o navegador interrompe a operação
+    // pendente antes de admitir o próximo comando da sessão.
+    const limit = !page || current !== (event.site || 'test') || event.type === 'reset' ? 48000 :
+      event.navigate || event.type === 'reload' ? 25000 : 12000;
+    const watchdog = setTimeout(() => { if (browser) browser.close().catch(()=>{}); },limit);
+    let frame;
+    try { frame = await render(event); }
+    finally { clearTimeout(watchdog); }
     if (!frame) return res.writeHead(400).end();
     if (current === 'web' && publicURL(page.url())) res.setHeader('X-Address',encodeURIComponent(page.url()));
     res.writeHead(200, {
