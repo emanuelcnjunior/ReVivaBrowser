@@ -13,3 +13,4 @@
 - Primeira medição de captura no servidor e ensaio interativo opcional via scripts/ipad.sh com gateway de acesso temporário, página isolada e cliente ES5.
 - Prévia local durante arraste, fila limitada de toques rápidos, captura direta pelo CDP e tempos separados de quadro e JPEG.
 - Prévia com margens na página de ensaio para evitar faixas vazias no arraste e preservar o cabeçalho.
+- Rolagem curta reutiliza o último quadro do alvo. Toques sincronizam a posição exibida. Indicadores adicionais de tempo do servidor e do Canvas.

@@ -54,3 +54,11 @@ Na segunda rodada, conferir cinco toques rápidos a partir de zero. Depois, arra
 ## Prévia com margens
 
 Na versão 19dc8a3, o operador relatou melhora perceptível no arraste, mas ainda via a tela sendo redesenhada. Para testar a hipótese de que as bordas vazias contribuíam, a sessão interativa agora recorta 1024 × 768 de um JPEG 1280 × 1152. No centro da página há 128 px de reserva de cada lado e 192 px acima e abaixo. O cabeçalho do alvo é recortado separadamente. A prévia para no limite da imagem disponível até chegar outro quadro. A captura contém 87,5% mais pixels. Comparar os indicadores Quadro e JPEG, sem presumir ganho de latência. Verificar inversão de direção, arraste longo, cabeçalho e toque após rolar. O benchmark de captura sem iPad permanece com as dimensões anteriores.
+
+## Reutilização da imagem • após f009cd8
+
+O operador relatou 437 ms de quadro e 184 ms de JPEG, com as demais funções operacionais. Os 253 ms restantes incluem processamento fora da captura, transporte e cliente. Uma observação não permite estimar a distribuição nem isolar o Wi-Fi.
+
+A nova versão mostra “Rolagem local” quando o recorte ainda tem margem para o próximo movimento. Ao aproximar-se da borda com conteúdo além da imagem, o cliente pede outra captura. Testar pequenos arrastes verticais e horizontais, tocar após deslocar, inverter o sentido e atualizar. O teste é específico da página sintética. Em páginas dinâmicas seria preciso sincronizar eventos de rolagem e invalidar a imagem quando o conteúdo mudar.
+
+Após aquecer, registrar pelo menos cinco quadros. Servidor mede do início da leitura do corpo no gateway até a chegada do JPEG completo ao gateway e já inclui JPEG. Tela mede da chegada do XHR ao término do desenho em Canvas, sem medir a pintura física. Quadro menos Servidor menos Tela aproxima o tempo restante de transporte e agendamento. Não somar JPEG novamente.

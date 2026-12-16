@@ -33,16 +33,27 @@
     gesture = null;
     canvas.style.width = Math.min(window.innerWidth, Math.max(160,window.innerHeight - 120)*4/3)+'px';
   }
+  // Solicita outra imagem antes de consumir toda a margem disponível.
+  function needsFrame() {
+    var x = targetX-bounds[5], y = targetY-bounds[6];
+    return (x<64 && bounds[5]>0) || (x>192 && bounds[5]+256<bounds[2]) ||
+      (y<96 && bounds[6]>0) || (y>288 && bounds[6]+384<bounds[3]);
+  }
   function drain() {
     if (busy) return;
     if (queue.length) { send(queue.shift()); return; }
     if (pending) {
       pending = false;
-      send({type:'scroll',x:targetX,y:targetY});
+      if (needsFrame()) send({type:'scroll',x:targetX,y:targetY});
+      else status('Rolagem local');
     }
   }
   function send(event) {
     if (busy) { status('Aguarde e repita'); return; }
+    if (event.type === 'text' || (event.type === 'frame' && frame)) {
+      event.left = targetX;
+      event.top = targetY;
+    }
     busy = true;
     var xhr = new XMLHttpRequest(), start = Date.now();
     function fail() {
@@ -66,6 +77,7 @@
     xhr.onerror = xhr.ontimeout = fail;
     xhr.onload = function () {
       if (xhr.status !== 200) { fail(); return; }
+      var received = Date.now();
       var img = new Image(), url = URL.createObjectURL(xhr.response);
       img.onerror = function () { URL.revokeObjectURL(url); fail(); };
       img.onload = function () {
@@ -77,12 +89,14 @@
         }
         frame = img;
         bounds = meta;
-        if (!pending && !queue.some(function (item) { return item.type === 'scroll'; })) { targetX = bounds[0]; targetY = bounds[1]; }
+        if (!pending && !queue.length) { targetX = bounds[0]; targetY = bounds[1]; }
         draw();
         URL.revokeObjectURL(url);
         el('login').hidden = true;
         el('panel').hidden = el('refresh').hidden = el('reset').hidden = false;
-        status('Quadro '+(Date.now()-start)+' ms · JPEG '+xhr.getResponseHeader('X-Capture-Ms')+' ms');
+        var end = Date.now();
+        status('Quadro '+(end-start)+' ms · JPEG '+xhr.getResponseHeader('X-Capture-Ms')+
+          ' ms · Servidor '+xhr.getResponseHeader('X-Server-Ms')+' ms · Tela '+(end-received)+' ms');
         busy = false;
         drain();
       };
@@ -111,12 +125,12 @@
   }
   function tap(p) {
     if (p.x<0 || p.x>=1024 || p.y<0 || p.y>=768) return;
-    if (queue.length + (pending ? 2 : 1) > 8) { status('Aguarde e repita'); return; }
-    if (pending) {
-      queue.push({type:'scroll',x:targetX,y:targetY});
-      pending = false;
-    }
-    queue.push({type:'tap',x:p.x,y:p.y});
+    if (queue.length >= 8) { status('Aguarde e repita'); return; }
+    pending = false;
+    // O toque leva a posição exibida, mesmo após uma rolagem só local.
+    queue.push({type:'tap',x:p.x,y:p.y,
+      left:Math.max(bounds[5],Math.min(bounds[5]+256,targetX)),
+      top:Math.max(bounds[6],Math.min(bounds[6]+384,targetY))});
     drain();
   }
   canvas.onclick = function (e) { tap(point(e)); };

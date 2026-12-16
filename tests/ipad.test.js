@@ -30,28 +30,35 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   for(let i=0;i<5;i++){canvas.touchstart(touch(20));canvas.touchend(touch(20));}
   assert.equal(requests.length,2);
   for(let i=1;i<=5;i++){
-    assert.deepEqual(requests[i].event,{type:'tap',x:30,y:40});
+    assert.deepEqual(requests[i].event,{type:'tap',x:30,y:40,left:0,top:0});
     requests[i].finish();
   }
   canvas.touchstart(touch(220));
   for(const y of [200,180,140]) canvas.touchmove(touch(y));
   canvas.touchend(touch(140));
-  assert.equal(requests.length,7);
+  assert.equal(requests.length,6);
+  assert.equal(element('status').textContent,'Rolagem local');
   assert.equal(draws.at(-1)[2],250);
-  requests[6].finish(40);
-  assert.deepEqual(requests[7].event,{type:'scroll',x:0,y:160});
-  requests[7].finish(160);
+  canvas.touchstart(touch(20)); canvas.touchend(touch(20));
+  assert.deepEqual(requests[6].event,{type:'tap',x:30,y:40,left:0,top:160});
+  requests[6].finish(160);
   assert.deepEqual(draws.at(-1).slice(1),[0,250,1024,678,0,90,1024,678]);
-  assert.match(element('status').textContent,/JPEG 88 ms/);
-  assert.equal(requests.length,8);
+  assert.match(element('status').textContent,/JPEG 88 ms · Servidor 88 ms · Tela/);
   function wheel(deltaX,deltaY) { canvas.onwheel({preventDefault(){},deltaX,deltaY}); }
   wheel(300,500);
   assert.deepEqual(draws.at(-1).slice(1),[256,474,1024,678,0,90,1024,678]);
-  requests[8].finish(660,300);
-  wheel(-80,-120);
+  wheel(-40,-60);
+  wheel(-40,-60);
+  assert.equal(requests.length,8);
+  requests[7].finish(660,300);
+  assert.deepEqual(requests[8].event,{type:'scroll',x:220,y:540});
   assert.deepEqual(draws.at(-2).slice(1),[48,0,1024,90,0,0,1024,90]);
   assert.deepEqual(draws.at(-1).slice(1),[48,162,1024,678,0,90,1024,678]);
-  requests[9].finish(540,220);
+  requests[8].finish(540,220);
+  wheel(10,20);
+  assert.equal(requests.length,9);
+  element('refresh').onclick();
+  assert.deepEqual(requests[9].event,{type:'frame',left:230,top:560});
   for (const draw of draws) {
     assert.ok(draw[1]>=0 && draw[1]+draw[3]<=1280);
     assert.ok(draw[2]>=0 && draw[2]+draw[4]<=1152);

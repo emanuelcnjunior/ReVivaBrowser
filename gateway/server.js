@@ -25,6 +25,7 @@ function gateway(hash, target = 'http://captura:8080/') {
     }
     if (!(Number(req.headers['content-length']) <= 1024)) return reject(413);
     try {
+      const start = performance.now();
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const r = await fetch(target,{method:'POST',body:Buffer.concat(chunks),redirect:'error',signal:AbortSignal.timeout(55000)});
@@ -33,7 +34,9 @@ function gateway(hash, target = 'http://captura:8080/') {
         const value = r.headers.get(header);
         if (value && /^[0-9,]+$/.test(value)) res.setHeader(header,value);
       }
-      res.writeHead(200,{'Content-Type':'image/jpeg'}).end(Buffer.from(await r.arrayBuffer()));
+      const jpeg = Buffer.from(await r.arrayBuffer());
+      res.setHeader('X-Server-Ms',Math.round(performance.now()-start));
+      res.writeHead(200,{'Content-Type':'image/jpeg'}).end(jpeg);
     } catch { reject(503); }
   });
 }

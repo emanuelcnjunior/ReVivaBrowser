@@ -40,6 +40,10 @@ async function render(event) {
   const { type, x, y, text } = event;
   if (type === 'reset') await close();
   if (!page) await open();
+  if (['tap','text','frame'].includes(type) && (event.left !== undefined || event.top !== undefined)) {
+    if (!inteiro(event.left,0,100000) || !inteiro(event.top,0,100000)) return null;
+    if (event.left !== view[0] || event.top !== view[1]) view = await position(event.left,event.top);
+  }
   if (type === 'tap' && inteiro(x,0,1023) && inteiro(y,0,767)) {
     const [left,top,,,header,originX,originY] = view;
     await page.touchscreen.tap(x+left-originX,y<header ? y : y+top-originY);
