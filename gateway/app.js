@@ -3,7 +3,7 @@
   function el(id) { return document.getElementById(id); }
   var canvas = el('screen'), ctx = canvas.getContext('2d'), key = '', busy = false;
   var width = 1024, height = 768, resizing = false, resizeTimer, noticeTimer;
-  var generation = 0, deferred = null;
+  var generation = 0, deferred = null, late = 0;
   var gesture = null, frame = null, bounds = [0,0,0,0,0];
   var targetX = 0, targetY = 0, pending = false, paint = false, queue = [];
   function draw() {
@@ -116,7 +116,10 @@
     if (site === 'web') event.address = address;
     if (site !== 'test') {
       event.site = site;
-      if (!event.follow) retries = event.type === 'scroll' ? 1 : 3;
+      if (!event.follow) {
+        retries = event.type === 'scroll' ? 1 : 3;
+        late = event.type === 'scroll' ? 0 : 6;
+      }
     }
     if (site === 'test' && (event.type === 'text' || (event.type === 'frame' && frame))) {
       event.left = targetX;
@@ -193,15 +196,21 @@
         el('login').hidden = true;
         el('panel').hidden = el('refresh').hidden = el('reset').hidden = false;
         var end = Date.now();
+        if (event.navigate) {
+          el('opening').textContent = 'Primeiro quadro '+(end-start)+' ms · Preparação '+
+            xhr.getResponseHeader('X-Prepare-Ms')+' ms · Navegação '+xhr.getResponseHeader('X-Navigate-Ms')+' ms';
+        }
         status('Quadro '+(end-start)+' ms · JPEG '+xhr.getResponseHeader('X-Capture-Ms')+
           ' ms · Servidor '+xhr.getResponseHeader('X-Server-Ms')+' ms · Tela '+(end-received)+' ms');
         busy = false;
         drain();
-        if (!busy && site !== 'test' && retries > 0) {
+        var waiting = late > 0 && Number(xhr.getResponseHeader('X-Pending')) > 0;
+        if (!busy && site !== 'test' && (retries > 0 || waiting)) {
           timer = window.setTimeout(function () {
-            retries--;
+            if (retries > 0) retries--;
+            else late--;
             send({type:'frame',follow:true});
-          },retries === 3 ? 450 : 1400);
+          },retries === 3 ? 180 : retries === 2 ? 650 : retries === 1 ? 1500 : 5000);
         }
       };
       img.src = url;

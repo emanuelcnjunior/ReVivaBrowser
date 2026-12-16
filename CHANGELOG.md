@@ -1,6 +1,12 @@
 # Histórico
 
 
+## V1.0.2
+
+- Chromium preparado no início do serviço e após autenticação se estiver ocioso. A troca de aplicação cria um contexto novo no mesmo processo.
+- Prévia JPEG mais leve, espera limitada pelo primeiro conteúdo na web e atualização adicional para recursos pendentes.
+- Menu com tempos de preparação, navegação e primeiro quadro.
+
 ## V1.0.1
 
 - Prévia do arraste na web e na Biblioteca, com qualidade reduzida durante o movimento. A web solicita rasterização a 80% por eixo.

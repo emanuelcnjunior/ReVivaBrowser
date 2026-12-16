@@ -2,27 +2,45 @@ const http = require('node:http');
 const { chromium } = require('playwright');
 
 const {viewport,publicURL} = require('./viewport');
-let width, height, current, view, browser, page, cdp, busy = false, idle;
+const runtime = require('./processo')(() => chromium.launch({
+  chromiumSandbox:true, timeout:30000, args:['--disable-quic']
+}));
+let loading, width, height, current, view, browser, page, cdp, busy = false, idle;
+const idleMs = 15 * 60 * 1000;
 async function close() {
   clearTimeout(idle);
-  const old = browser;
-  browser = page = cdp = null;
-  if (old) await old.close().catch(() => {});
+  browser = page = cdp = current = loading = null;
+  await runtime.stop();
 }
-async function open(site, address) {
+function warm() {
+  if (busy || page) return;
+  clearTimeout(idle);
+  idle = setTimeout(close,idleMs);
+  runtime.get().catch(() => console.error('Chromium indisponível durante a preparação'));
+}
+async function open(site, address, times) {
+  const start = performance.now();
+  if (page) await page.context().close().catch(()=>{});
   current = site;
   const books = site === 'books';
   const web = site === 'web';
-  browser = await chromium.launch({ chromiumSandbox: true, timeout: 30000,
-    ...(web ? {proxy:{server:'http://internet:3128',bypass:'<-loopback>'},args:['--disable-quic']} : {})
-  });
+  browser = await runtime.get();
   page = await browser.newPage({
+    ...(web ? {proxy:{server:'http://internet:3128',bypass:'<-loopback>'}} : {}),
     viewport: screenSize(), deviceScaleFactor:web ? 0.8 : 1, hasTouch:true, serviceWorkers:'block', acceptDownloads:false, locale:'pt-BR'
   });
   page.setDefaultTimeout(10000);
+  const resources = new Set();
+  loading = resources;
+  page.on('request', request => {
+    if (['document','script','stylesheet','image','xhr','fetch'].includes(request.resourceType())) resources.add(request);
+  });
+  page.on('requestfinished', request => resources.delete(request));
+  page.on('requestfailed', request => resources.delete(request));
   const url = web ? address : books ? 'http://biblioteca:8081/' : 'http://alvo:8000/';
   await page.context().route('**/*', route => {
     const request = route.request();
+    if (web && request.resourceType() === 'media') return route.abort();
     if (web) return publicURL(request.url()) && ['GET','HEAD','OPTIONS'].includes(request.method())
       ? route.continue() : route.abort();
     const valid = request.method() === 'GET' &&
@@ -31,12 +49,15 @@ async function open(site, address) {
   });
   await page.context().routeWebSocket('**/*', socket => socket.close());
   cdp = await page.context().newCDPSession(page);
+  const ready = performance.now();
+  times.prepare = Math.round(ready-start);
   if (web) {
     page.on('popup', popup => popup.close().catch(()=>{}));
-    await navigate(address);
+    await navigate(address,times);
     return;
   }
   const response = await page.goto(url,{waitUntil:'domcontentloaded',timeout:20000});
+  times.navigate = Math.round(performance.now()-ready);
   if (response.status() !== 200) throw Error('alvo indisponível');
   if (books) {
     await page.addStyleTag({content:'#fav,[data-status],#status,#end,#refresh,#autoLabel {display:none!important}'});
@@ -44,9 +65,13 @@ async function open(site, address) {
   }
   await layoutFixture(0,0);
 }
-async function navigate(address) {
+async function navigate(address,times) {
+  const start = performance.now();
   await page.goto(address,{waitUntil:'commit',timeout:18000});
-  await page.waitForLoadState('domcontentloaded',{timeout:1200}).catch(()=>{});
+  // Mostra o primeiro conteúdo sem aguardar todos os scripts da página.
+  await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0,
+    null, {timeout:350, polling:50}).catch(()=>{});
+  times.navigate = Math.round(performance.now()-start);
   if (!publicURL(page.url())) throw Error('destino inválido');
 }
 function screenSize() {
@@ -98,24 +123,26 @@ async function remote(event) {
   return page.evaluate(books => {
     const reader = books && document.querySelector('#reader');
     const root = reader && !reader.hidden ? document.querySelector('#scroll') : document.scrollingElement;
+    if (!root) return [0,0,0,0,0,0,0];
     return [root.scrollLeft,root.scrollTop,root.scrollWidth-root.clientWidth,root.scrollHeight-root.clientHeight,0,0,0].map(n=>Math.max(0,Math.round(n)));
   },current === 'books');
 }
-async function render(event) {
+async function render(event,times) {
   const site = event.site || 'test';
   const size = viewport(event);
   if (!size || !['test','books','web'].includes(site)) return null;
   if (site === 'web' && !publicURL(event.address)) return null;
   const changed = size.width !== width || size.height !== height;
   ({width,height} = size);
-  if (event.type === 'reset' || current !== site) await close();
-  if (!page) await open(site,event.address);
+  if (!page || !browser?.isConnected() || page.isClosed() || event.type === 'reset' || current !== site) {
+    await open(site,event.address,times);
+  }
   else {
     if (changed) {
       await page.setViewportSize(screenSize());
       if (site === 'test') await layoutFixture(view[0],view[1]);
     }
-    if (site === 'web' && event.navigate) await navigate(event.address);
+    if (site === 'web' && event.navigate) await navigate(event.address,times);
   }
   let bounds;
   try {
@@ -127,7 +154,10 @@ async function render(event) {
     bounds = await remote({type:'frame'});
   }
   if (!bounds) return null;
-  return capture(bounds,event.type === 'scroll');
+  const pending = loading.size;
+  const frame = await capture(bounds,event.type === 'scroll' || (site !== 'test' && !!event.navigate));
+  frame.pending = pending || loading.size;
+  return frame;
 }
 async function fixture(event) {
   const { type, x, y, text } = event;
@@ -161,6 +191,10 @@ async function capture(bounds, moving) {
 }
 
 http.createServer(async (req,res) => {
+  if (req.method === 'POST' && req.url === '/preparar') {
+    warm();
+    return res.writeHead(204).end();
+  }
   if (req.method !== 'POST' || req.url !== '/') return res.writeHead(404).end();
   if (busy) return res.writeHead(409).end();
   busy = true;
@@ -179,11 +213,13 @@ http.createServer(async (req,res) => {
       event.navigate || event.type === 'reload' ? 25000 : 12000;
     const watchdog = setTimeout(() => { if (browser) browser.close().catch(()=>{}); },limit);
     let frame;
-    try { frame = await render(event); }
+    const times = {prepare:0,navigate:0};
+    try { frame = await render(event,times); }
     finally { clearTimeout(watchdog); }
     if (!frame) return res.writeHead(400).end();
     if (current === 'web' && publicURL(page.url())) res.setHeader('X-Address',encodeURIComponent(page.url()));
     res.writeHead(200, {
+      'X-Pending':frame.pending, 'X-Prepare-Ms':times.prepare, 'X-Navigate-Ms':times.navigate,
       'Content-Type':'image/jpeg', 'X-Scroll':frame.bounds.join(','), 'X-Capture-Ms':frame.ms
     }).end(frame.jpeg);
   } catch (error) {
@@ -192,6 +228,6 @@ http.createServer(async (req,res) => {
     res.writeHead(503).end();
   } finally {
     busy = false;
-    idle = setTimeout(close, 15 * 60 * 1000);
+    idle = setTimeout(close,idleMs);
   }
-}).listen(8080);
+}).listen(8080,warm);

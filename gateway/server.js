@@ -23,7 +23,11 @@ function gateway(hash, target = 'http://captura:8080/') {
     if (!crypto.timingSafeEqual(digest,Buffer.from(hash,'hex'))) {
       errors++; return reject(401);
     }
-    if (req.url === '/entrar') return res.writeHead(204).end();
+    if (req.url === '/entrar') {
+      fetch(new URL('/preparar',target),{method:'POST',redirect:'error',signal:AbortSignal.timeout(3000)})
+        .then(r => r.body?.cancel()).catch(()=>{});
+      return res.writeHead(204).end();
+    }
     if (!(Number(req.headers['content-length']) <= 8192)) return reject(413);
     try {
       const start = performance.now();
@@ -31,7 +35,7 @@ function gateway(hash, target = 'http://captura:8080/') {
       for await (const chunk of req) chunks.push(chunk);
       const r = await fetch(target,{method:'POST',body:Buffer.concat(chunks),redirect:'error',signal:AbortSignal.timeout(55000)});
       if (!r.ok) return reject(r.status);
-      for (const header of ['x-scroll','x-capture-ms']) {
+      for (const header of ['x-scroll','x-pending','x-capture-ms','x-prepare-ms','x-navigate-ms']) {
         const value = r.headers.get(header);
         if (value && /^[0-9,]+$/.test(value)) res.setHeader(header,value);
       }

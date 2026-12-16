@@ -81,3 +81,9 @@ O perfil também permite a chamada chroot sem exigir CAP_SYS_CHROOT na configura
 ### Ajustes da versão 1.0.1
 
 Na web pública, o Chromium usa fator de escala 0,8 para reduzir o custo da imagem mantendo as dimensões lógicas da página. Isso pode reduzir a nitidez. A Biblioteca conserva a escala original. A prévia local do arraste pode mostrar faixas temporárias até chegar o quadro seguinte. O botão de início funciona mesmo com uma captura pendente. O próximo destino aguarda a liberação do executor. Se o navegador travar, o servidor encerra a sessão e a próxima atualização abre uma página nova. O estado temporário pode ser perdido.
+
+### Tempo de abertura na versão 1.0.2
+
+Ao iniciar o serviço, o executor prepara o Chromium sem abrir sites. A autenticação repete a preparação se o processo já tiver fechado por inatividade. Isso antecipa o uso de memória. O executor continua fechando após 15 minutos sem atividade. Ao trocar entre web, Biblioteca e teste, o contexto anterior é descartado e o processo pode ser reutilizado.
+
+O menu exibe a última abertura solicitada pela barra ou atalho. **Primeiro quadro** mede do envio ao desenho no iPad. **Preparação** mede a espera residual pelo Chromium e a criação do contexto. **Navegação** mede a espera pelo site antes da captura. Esses dois tempos já fazem parte do primeiro quadro. Para uma página pública, a espera adicional após o início do documento vai até 350 ms ou até o primeiro conteúdo detectado. Um quadro inicial pode estar incompleto. Requisições de mídia na web são bloqueadas. Se ainda houver recursos em andamento após a sequência inicial, o cliente solicita até seis quadros extras, separados por cinco segundos.
