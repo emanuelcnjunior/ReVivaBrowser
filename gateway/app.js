@@ -7,15 +7,12 @@
   function draw() {
     paint = false;
     if (!frame) return;
-    var x = Math.max(-256,Math.min(256,bounds[0]-targetX));
-    var y = Math.max(-256,Math.min(256,bounds[1]-targetY)), h = bounds[4];
-    ctx.clearRect(0,0,1024,768);
-    if (!x && !y) { ctx.drawImage(frame,0,0); return; }
-    // Mantém o cabeçalho fixo do alvo durante a prévia do arraste.
-    ctx.drawImage(frame,0,0,1024,h,x,0,1024,h);
-    var height = 768-h-Math.abs(y);
-    if (height > 0) ctx.drawImage(frame,0,h+Math.max(0,-y),1024,height,
-      x,h+Math.max(0,y),1024,height);
+    // Recorta o JPEG já decodificado. Nunca apaga a tela entre quadros.
+    var x = Math.max(0,Math.min(frame.naturalWidth-1024,targetX-bounds[5]));
+    var y = Math.max(0,Math.min(frame.naturalHeight-768,targetY-bounds[6]));
+    var h = bounds[4];
+    ctx.drawImage(frame,x,0,1024,h,0,0,1024,h);
+    ctx.drawImage(frame,x,h+y,1024,768-h,0,h,1024,768-h);
   }
   function move(x,y) {
     var nx = Math.max(0,Math.min(bounds[2],targetX+x));
@@ -72,8 +69,14 @@
       var img = new Image(), url = URL.createObjectURL(xhr.response);
       img.onerror = function () { URL.revokeObjectURL(url); fail(); };
       img.onload = function () {
+        var meta = (xhr.getResponseHeader('X-Scroll') || '').split(',').map(Number);
+        if (meta.length !== 7 || img.naturalWidth !== 1280 || img.naturalHeight !== 1152) {
+          URL.revokeObjectURL(url);
+          fail();
+          return;
+        }
         frame = img;
-        bounds = xhr.getResponseHeader('X-Scroll').split(',').map(Number);
+        bounds = meta;
         if (!pending && !queue.some(function (item) { return item.type === 'scroll'; })) { targetX = bounds[0]; targetY = bounds[1]; }
         draw();
         URL.revokeObjectURL(url);

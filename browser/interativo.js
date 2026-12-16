@@ -1,7 +1,7 @@
 const http = require('node:http');
 const { chromium } = require('playwright');
 
-let browser, page, cdp, busy = false, idle;
+let view, browser, page, cdp, busy = false, idle;
 async function close() {
   clearTimeout(idle);
   const old = browser;
@@ -11,7 +11,7 @@ async function close() {
 async function open() {
   browser = await chromium.launch({ chromiumSandbox: true, timeout: 30000 });
   page = await browser.newPage({
-    viewport: { width: 1024, height: 768 }, hasTouch: true, serviceWorkers: 'block'
+    viewport: { width: 1280, height: 1152 }, hasTouch: true, serviceWorkers: 'block'
   });
   page.setDefaultTimeout(10000);
   const url = 'http://alvo:8000/';
@@ -20,6 +20,20 @@ async function open() {
   cdp = await page.context().newCDPSession(page);
   const response = await page.goto(url);
   if (response.status() !== 200) throw Error('alvo indisponível');
+  // A página sintética mantém o layout original dentro da área de captura ampliada.
+  await page.addStyleTag({content:'body{width:1008px;margin-top:0}'});
+  view = await position(0,0);
+}
+function position(x,y) {
+  return page.evaluate(([left,top]) => {
+    const root = document.scrollingElement;
+    const maxX = Math.max(0,root.scrollWidth-1024);
+    const maxY = Math.max(0,root.scrollHeight-768);
+    const tx = Math.min(left,maxX), ty = Math.min(top,maxY);
+    window.scrollTo(Math.max(0,tx-128),Math.max(0,ty-192));
+    const h = Math.ceil(document.querySelector('header').getBoundingClientRect().bottom);
+    return [tx,ty,maxX,maxY,h,scrollX,scrollY];
+  },[x,y]);
 }
 const inteiro = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 async function render(event) {
@@ -27,19 +41,17 @@ async function render(event) {
   if (type === 'reset') await close();
   if (!page) await open();
   if (type === 'tap' && inteiro(x,0,1023) && inteiro(y,0,767)) {
-    await page.touchscreen.tap(x,y);
+    const [left,top,,,header,originX,originY] = view;
+    await page.touchscreen.tap(x+left-originX,y<header ? y : y+top-originY);
   } else if (type === 'scroll' && inteiro(x,0,100000) && inteiro(y,0,100000)) {
-    await page.evaluate(([dx,dy]) => window.scrollTo(dx,dy), [x,y]);
+    view = await position(x,y);
   } else if (type === 'text' && typeof text === 'string' && text.length <= 80) {
     await page.fill('#texto',text);
   } else if (type !== 'frame' && type !== 'reset') {
     return null;
   }
-  const bounds = await page.evaluate(() => {
-    const root = document.scrollingElement;
-    return [scrollX, scrollY, root.scrollWidth - innerWidth, root.scrollHeight - innerHeight,
-      Math.ceil(document.querySelector('header').getBoundingClientRect().bottom)];
-  });
+  if (type === 'tap' || type === 'text') view = await position(view[0],view[1]);
+  const bounds = view;
   const start = performance.now();
   let timer;
   try {

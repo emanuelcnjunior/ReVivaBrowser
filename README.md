@@ -16,7 +16,7 @@ No servidor, execute `./scripts/ipad.sh`. Abra http://192.168.0.10:8787 no Safar
 4. Use **Atualizar** para buscar outro quadro ou **Reiniciar** para abrir uma página limpa. Após 15 minutos ociosos o Chromium fecha. A próxima ação abre uma nova página.
 5. Para diagnóstico use `./scripts/ipad.sh logs`. Para encerrar o teste e retirar a publicação da porta, execute `./scripts/ipad.sh parar` antes de voltar ao benchmark.
 
-O cliente ES5 usa HTTP sob demanda, Canvas e JPEG 1024 × 768, qualidade 60. O indicador mede do envio da requisição até desenhar no Canvas, incluindo rede e decodificação. O primeiro quadro inclui a abertura do Chromium. A tela física pode atualizar depois. Durante o arraste, o cliente agrupa os movimentos pendentes. Não há vídeo contínuo ou teclado remoto genérico nesta fase.
+O cliente ES5 usa HTTP sob demanda, Canvas 1024 × 768 e JPEG 1280 × 1152 com margens para rolagem, qualidade 60. O indicador mede do envio da requisição até desenhar no Canvas, incluindo rede e decodificação. O primeiro quadro inclui a abertura do Chromium. A tela física pode atualizar depois. Durante o arraste, o cliente agrupa os movimentos pendentes. Não há vídeo contínuo ou teclado remoto genérico nesta fase.
 
 ## Ensaio sem iPad
 

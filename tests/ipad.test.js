@@ -7,20 +7,20 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   const requests = [], draws = [], elements = {};
   const element = id => elements[id] ||= {style:{}};
   const canvas = element('screen');
-  canvas.getContext = () => ({clearRect(){},drawImage(...args){draws.push(args);}});
+  canvas.getContext = () => ({drawImage(...args){draws.push(args);}});
   canvas.getBoundingClientRect = () => ({top:0,left:0,width:512,height:384});
   canvas.addEventListener = (type,fn) => { canvas[type] = fn; };
   class Request {
     open() {}
     setRequestHeader() {}
     send(body) { requests.push(this); this.event = JSON.parse(body); }
-    getResponseHeader(name) { return name === 'X-Scroll' ? '0,'+this.y+',600,5000,90' : '88'; }
-    finish(y=0) { this.status = 200; this.y = y; this.onload(); }
+    getResponseHeader(name) { return name === 'X-Scroll' ? this.x+','+this.y+',600,5000,90,'+Math.max(0,this.x-128)+','+Math.max(0,this.y-192) : '88'; }
+    finish(y=0,x=0) { this.x = x; this.status = 200; this.y = y; this.onload(); }
   }
   const window = {innerWidth:768,innerHeight:1024,requestAnimationFrame:fn=>fn()};
   vm.runInNewContext(fs.readFileSync(__dirname+'/../gateway/app.js','utf8'),{
     window,document:{getElementById:element}, XMLHttpRequest:Request,
-    Image:class {set src(value){this.onload();}},URL:{createObjectURL(){},revokeObjectURL(){}}
+    Image:class {naturalWidth=1280; naturalHeight=1152; set src(value){this.onload();}},URL:{createObjectURL(){},revokeObjectURL(){}}
   });
   const touch = y => ({preventDefault(){},touches:[{clientX:15,clientY:y}]});
   element('code').value='test';
@@ -41,7 +41,19 @@ test('iPad preserva toques rápidos, antecipa arraste e agrupa posições sem pe
   requests[6].finish(40);
   assert.deepEqual(requests[7].event,{type:'scroll',x:0,y:160});
   requests[7].finish(160);
-  assert.equal(draws.at(-1).length,3);
+  assert.deepEqual(draws.at(-1).slice(1),[0,250,1024,678,0,90,1024,678]);
   assert.match(element('status').textContent,/JPEG 88 ms/);
   assert.equal(requests.length,8);
+  function wheel(deltaX,deltaY) { canvas.onwheel({preventDefault(){},deltaX,deltaY}); }
+  wheel(300,500);
+  assert.deepEqual(draws.at(-1).slice(1),[256,474,1024,678,0,90,1024,678]);
+  requests[8].finish(660,300);
+  wheel(-80,-120);
+  assert.deepEqual(draws.at(-2).slice(1),[48,0,1024,90,0,0,1024,90]);
+  assert.deepEqual(draws.at(-1).slice(1),[48,162,1024,678,0,90,1024,678]);
+  requests[9].finish(540,220);
+  for (const draw of draws) {
+    assert.ok(draw[1]>=0 && draw[1]+draw[3]<=1280);
+    assert.ok(draw[2]>=0 && draw[2]+draw[4]<=1152);
+  }
 });
